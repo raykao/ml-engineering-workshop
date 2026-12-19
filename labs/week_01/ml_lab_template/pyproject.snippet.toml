@@ -1,0 +1,39 @@
+# Merge these sections into the pyproject.toml that `uv init --package ml-lab` created.
+# Do not copy version numbers by hand: `uv add` and `uv add --dev` write them for you.
+# This file only shows what the result should look like after the Day 2 lab.
+
+[project]
+name = "ml-lab"
+version = "0.1.0"
+description = "My ML engineering portfolio: build-failure predictor and beyond."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "scikit-learn>=1.10.0",
+    "seaborn>=0.13.2",
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.4.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+# Added by hand: tool configuration.
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+# E/F = pycodestyle errors and pyflakes, I = import sorting, B = common bug patterns.
+select = ["E", "F", "I", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

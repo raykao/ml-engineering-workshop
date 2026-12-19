@@ -1,0 +1,5 @@
+{
+  "model": "logreg",
+  "params": {"alpha": 100.0},
+  "seed": 42
+}

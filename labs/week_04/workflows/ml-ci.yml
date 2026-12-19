@@ -1,0 +1,126 @@
+# Day 19 reference workflow: CI for an ML repository.
+# Copy to .github/workflows/ml-ci.yml in your ml-lab repo and adjust the paths
+# (this template uses the workshop layout: labs/week_04/...).
+#
+# On every pull request: lint -> unit + data-validation tests -> train -> evaluate ->
+# eval gate against the committed baseline -> job summary, artifact and a sticky PR comment.
+name: ml-ci
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "labs/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/ml-ci.yml"
+  workflow_dispatch:
+
+# Least privilege by default; the comment job asks for exactly what it needs.
+permissions:
+  contents: read
+
+concurrency:
+  group: ml-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  OUT_DIR: labs/week_04/output/ci
+  BASELINE: labs/week_04/ci/baseline_metrics.json
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true # caches uv's package cache keyed on uv.lock
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check labs/week_04
+      - name: Unit and data-validation tests
+        run: uv run pytest -q labs/week_04/test_pipeline.py labs/week_04/test_ci.py
+
+  train-evaluate-gate:
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      # In a DVC-backed repo you would restore the DVC cache and pull the exact data version
+      # pinned by the commit (see ml-train-azure.yml for the OIDC login that makes this keyless):
+      #   - uses: actions/cache@v6
+      #     with: { path: .dvc/cache, key: dvc-${{ hashFiles('**/*.dvc', 'dvc.lock') }} }
+      #   - run: uv run dvc pull
+
+      - name: Validate data
+        run: uv run python -m labs.week_04.ci.validate_data
+      - name: Train (small, CPU)
+        run: uv run python -m labs.week_04.ci.train --out-dir "$OUT_DIR"
+      - name: Evaluate on the held-out split
+        run: uv run python -m labs.week_04.ci.evaluate --model-dir "$OUT_DIR"
+      - name: Eval gate (fails the job on regression)
+        run: >-
+          uv run python -m labs.week_04.ci.check_gate
+          --candidate "$OUT_DIR/metrics.json"
+          --baseline "$BASELINE"
+          --report "$OUT_DIR/gate.md"
+      - name: Upload model, metrics and gate report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ml-ci-report
+          path: ${{ env.OUT_DIR }}/
+          retention-days: 14
+          if-no-files-found: warn
+
+  comment:
+    needs: train-evaluate-gate
+    # Comment even when the gate failed (that's when it matters most), but not for forks:
+    # their GITHUB_TOKEN is read-only.
+    if: >-
+      always() && github.event_name == 'pull_request' &&
+      needs.train-evaluate-gate.result != 'skipped' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: ml-ci-report
+          path: report
+      - name: Post or update the metrics comment
+        uses: actions/github-script@v9
+        env:
+          GATE_RESULT: ${{ needs.train-evaluate-gate.result }}
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- ml-ci-eval-gate -->';
+            let table = `_No gate report was produced; the job ended with **${process.env.GATE_RESULT}** before the gate ran._`;
+            if (fs.existsSync('report/gate.md')) table = fs.readFileSync('report/gate.md', 'utf8');
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = `${marker}\n${table}\n[Workflow run and artifacts](${runUrl}) · commit ${context.sha.slice(0, 7)}`;
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find(c => c.user?.type === 'Bot' && c.body?.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }

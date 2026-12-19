@@ -1,0 +1,55 @@
+# Day 19 reference workflow (template): keyless access to Azure from Actions with OIDC
+# (OpenID Connect), pull DVC-versioned data from Azure Blob, train, and log to a remote MLflow
+# tracking server. Not wired to a real subscription in this course; adapt the variables.
+#
+# One-time setup (infra you already know): a Microsoft Entra app registration or user-assigned
+# managed identity with a federated credential for this repo/environment, RBAC "Storage Blob
+# Data Reader" on the DVC container, and repo variables AZURE_CLIENT_ID / AZURE_TENANT_ID /
+# AZURE_SUBSCRIPTION_ID / MLFLOW_TRACKING_URI. The DVC Azure remote also needs `dvc[azure]`.
+name: ml-train-azure
+
+on:
+  workflow_dispatch:
+    inputs:
+      config:
+        description: Training config file
+        default: labs/week_04/ci/train_config.json
+
+permissions:
+  contents: read
+  id-token: write # lets the job request an OIDC token; no client secret stored anywhere
+
+jobs:
+  train:
+    runs-on: ubuntu-latest # swap for a larger or self-hosted GPU runner label when needed
+    environment: training # protection rules / required reviewers live here
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+
+      - name: Azure login (OIDC, no secrets)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Restore DVC cache
+        uses: actions/cache@v6
+        with:
+          path: .dvc/cache
+          key: dvc-${{ hashFiles('**/*.dvc', 'dvc.lock') }}
+          restore-keys: dvc-
+
+      - name: Pull the data version pinned by this commit
+        run: uv run dvc pull # DVC's Azure remote picks up the az CLI login above
+
+      - name: Train and log to the remote tracking server
+        env:
+          MLFLOW_TRACKING_URI: ${{ vars.MLFLOW_TRACKING_URI }}
+          CONFIG: ${{ inputs.config }}
+        run: uv run python -m labs.week_04.ci.train --config "$CONFIG" --out-dir out/

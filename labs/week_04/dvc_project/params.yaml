@@ -1,0 +1,13 @@
+prepare:
+  test_frac: 0.2          # newest 20% of runs (by timestamp) become the test set
+
+train:
+  model: logreg           # logreg | hgb | rf  (see src/pipeline.py)
+  seed: 42
+  hyperparams:
+    alpha: 100.0          # regularisation strength for logreg (bigger = simpler model)
+
+evaluate:
+  threshold: 0.18         # flag a run as "will fail" when p(fail) >= threshold
+  cost_fp: 1.0            # cost of a needless extra check
+  cost_fn: 5.0            # cost of a failure we did not flag

@@ -1,0 +1,34 @@
+stages:
+  prepare:
+    cmd: python src/prepare.py
+    deps:
+      - data/ci_runs.csv
+      - src/prepare.py
+    params:
+      - prepare
+    outs:
+      - data/prepared
+
+  train:
+    cmd: python src/train.py
+    deps:
+      - data/prepared/train.parquet
+      - src/train.py
+      - src/pipeline.py
+    params:
+      - train
+    outs:
+      - models/model.joblib
+
+  evaluate:
+    cmd: python src/evaluate.py
+    deps:
+      - data/prepared/test.parquet
+      - models/model.joblib
+      - src/evaluate.py
+      - src/pipeline.py
+    params:
+      - evaluate
+    metrics:
+      - metrics.json:
+          cache: false
