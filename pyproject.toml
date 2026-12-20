@@ -37,6 +37,8 @@ month-02 = [
     "databricks-sdk>=0.40",
 ]
 month-03 = [
+    "pyyaml>=6.0",
+    "safetensors>=0.4",
     "onnx>=1.17",
     "onnxruntime>=1.20",
     "onnxscript>=0.1",
