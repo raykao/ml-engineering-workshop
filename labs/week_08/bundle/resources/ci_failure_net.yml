@@ -1,0 +1,69 @@
+resources:
+  schemas:
+    ci_ml:
+      name: ${var.schema_name}
+      catalog_name: ${var.catalog}
+      comment: Tables and models for the CI-failure network (course lab).
+
+  experiments:
+    ci_failure_experiment:
+      # An MLflow experiment on Databricks must have an absolute workspace path as its name.
+      name: /Users/${workspace.current_user.userName}/${bundle.target}-ci-failure-net
+
+  registered_models:
+    ci_failure_model:
+      name: ci_failure_net
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.ci_ml.name}
+      comment: CI-failure MLP. Versions are promoted by alias (champion), never by stage.
+      grants:
+        - principal: account users
+          privileges:
+            - EXECUTE
+
+  jobs:
+    train_ci_failure_net:
+      name: train-ci-failure-net
+      description: Build the silver table, train the network, register it and apply the evaluation gate.
+      # Serverless jobs compute: no cluster section. Dependencies are declared in an environment.
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "4"
+            dependencies:
+              - mlflow>=3.0
+              - scikit-learn
+              - joblib
+              - cloudpickle
+              - torch
+      tasks:
+        - task_key: build_silver
+          environment_key: default
+          spark_python_task:
+            python_file: ../../job_entry.py
+            parameters:
+              - ingest
+              - --catalog
+              - ${var.catalog}
+              - --schema
+              - ${resources.schemas.ci_ml.name}
+        - task_key: train_register
+          depends_on:
+            - task_key: build_silver
+          environment_key: default
+          spark_python_task:
+            python_file: ../../job_entry.py
+            parameters:
+              - train
+              - --experiment
+              - ${resources.experiments.ci_failure_experiment.name}
+              - --catalog
+              - ${var.catalog}
+              - --schema
+              - ${resources.schemas.ci_ml.name}
+              - --model-name
+              - ${resources.registered_models.ci_failure_model.name}
+              - --source-table
+              - ${var.catalog}.${resources.schemas.ci_ml.name}.ci_runs_silver
+              - --min-auc
+              - ${var.min_auc}

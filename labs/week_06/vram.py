@@ -107,13 +107,15 @@ def transformer_activation_gb(
 def sharded_per_gpu(mem: TrainingMemory, n_gpus: int, stage: int = 3) -> float:
     """Per-GPU GB under ZeRO/FSDP-style sharding of model states (Day 39).
 
-    stage 1 shards the optimizer state, stage 2 also the gradients, stage 3 (FSDP full shard) also
-    the weights. Activations are not sharded by data parallelism: every GPU runs its own batch.
+    stage 1 shards the optimizer state, including the fp32 master copy of the weights (as in the ZeRO
+    paper, where the 12 bytes of "optimizer state" are master weights plus both Adam moments); stage 2
+    also the gradients; stage 3 (FSDP full shard) also the low-precision weights. Activations are not
+    sharded by data parallelism: every GPU runs its own batch.
     """
-    weights = mem.weights + mem.master_weights
-    opt = mem.optimizer_state / n_gpus if stage >= 1 else mem.optimizer_state
+    opt = (mem.optimizer_state + mem.master_weights) / n_gpus if stage >= 1 else (
+        mem.optimizer_state + mem.master_weights)
     grads = mem.gradients / n_gpus if stage >= 2 else mem.gradients
-    w = weights / n_gpus if stage >= 3 else weights
+    w = mem.weights / n_gpus if stage >= 3 else mem.weights
     return w + grads + opt + mem.activations
 
 

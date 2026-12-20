@@ -37,6 +37,7 @@ month-02 = [
     "sentence-transformers>=3.3",
     "faiss-cpu>=1.9",
     "databricks-sdk>=0.40",
+    "deltalake>=1.0",
 ]
 month-03 = [
     "onnx>=1.17",

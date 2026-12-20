@@ -1,0 +1,61 @@
+# Declarative Automation Bundle (formerly "Databricks Asset Bundle") for the CI-failure network.
+# Validate / deploy / run:
+#   databricks bundle validate -t dev
+#   databricks bundle deploy   -t dev
+#   databricks bundle run      -t dev train_ci_failure_net
+# Not executed in the reference run: needs a Databricks workspace. The file is checked against the CLI's
+# own JSON schema (`databricks bundle schema`); see Day 38.
+bundle:
+  name: ci-failure-net
+
+include:
+  - resources/*.yml
+
+# The code lives two directories above this file (the repository root), so sync the whole repo and
+# leave out everything that is not source.
+sync:
+  paths:
+    - ../../..
+  exclude:
+    - "**/.venv/**"
+    - "**/.git/**"
+    - "**/output/**"
+    - "**/__pycache__/**"
+    - "mlruns/**"
+    - "labs/data/**"
+    - "course/**"
+
+variables:
+  catalog:
+    description: Unity Catalog catalog that holds the tables and the registered model.
+    default: workspace # the catalog every Free Edition workspace starts with
+  schema_name:
+    description: Schema (database) inside the catalog.
+    default: ci_ml
+  min_auc:
+    description: Evaluation gate floor on validation ROC-AUC.
+    default: "0.68"
+
+targets:
+  dev:
+    # development mode: resources are prefixed with [dev <you>], schedules are paused, and
+    # `bundle destroy` is safe to run.
+    mode: development
+    default: true
+    workspace:
+      host: https://<your-workspace>.cloud.databricks.com # or set DATABRICKS_HOST
+
+  prod:
+    mode: production
+    workspace:
+      host: https://<your-workspace>.cloud.databricks.com
+      # production mode requires an explicit root_path that is NOT under /Users/<you>
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      min_auc: "0.70"
+    # In production the job runs as a service principal, not as whichever human last deployed.
+    run_as:
+      service_principal_name: "00000000-0000-0000-0000-000000000000" # replace with the SP application ID
+    permissions:
+      - group_name: users
+        level: CAN_VIEW
