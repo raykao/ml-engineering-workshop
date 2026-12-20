@@ -1,0 +1,158 @@
+# Capstone deploy (Week 24): verify -> deploy by digest -> post-deploy eval gate -> rollback.
+#
+# Run it by hand (workflow_dispatch) with a release tag. The `production` environment holds
+# the Azure federated credential and can require a reviewer. The cluster must run Kubernetes
+# 1.36+ (image volumes GA) and be able to pull the GHCR image (public package, or an
+# imagePullSecret / ACR import). Day 119 runs the same sequence on kind.
+name: capstone-deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to deploy (for example v1.0.0)
+        required: true
+        type: string
+      gate-limit:
+        description: Test items for the post-deploy gate (0 = the full test split)
+        required: false
+        default: "0"
+        type: string
+
+permissions:
+  contents: read
+
+# One deploy at a time per environment; never cancel one half-way.
+concurrency:
+  group: capstone-deploy-production
+  cancel-in-progress: false
+
+env:
+  NAMESPACE: triage
+  RELEASE_WORKFLOW: .github/workflows/capstone-release.yml
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      packages: read # resolve the image digest on GHCR
+      attestations: read # gh attestation verify
+      id-token: write # azure/login with OIDC (no client secret)
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - uses: oras-project/setup-oras@v2
+        with:
+          version: 1.5.0
+
+      - name: Resolve the image digest for the tag
+        env:
+          GH_ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}/triage-model"
+          echo "$GH_TOKEN" | oras login ghcr.io -u "$GH_ACTOR" --password-stdin
+          DIGEST="$(oras resolve "$IMAGE:$TAG")"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "DIGEST=$DIGEST" >> "$GITHUB_ENV"
+          echo "Deploying \`$IMAGE@$DIGEST\` ($TAG)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify build provenance (built by the release workflow, at this tag)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: >-
+          gh attestation verify "oci://$IMAGE@$DIGEST"
+          --repo "$GITHUB_REPOSITORY"
+          --signer-workflow "$GITHUB_REPOSITORY/$RELEASE_WORKFLOW"
+          --source-ref "refs/tags/$TAG"
+          --deny-self-hosted-runners
+
+      - name: Verify the eval-report attestation exists and passed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh attestation verify "oci://$IMAGE@$DIGEST" --repo "$GITHUB_REPOSITORY" \
+            --predicate-type https://github.com/raykao/ml-engineering-workshop/capstone/eval-report/v1 \
+            --format json --jq '.[0].verificationResult.statement.predicate' > eval_report.json
+          jq -e '.gate_passed == true' eval_report.json
+
+      - name: Verify the OpenSSF model signature of the release files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir -p release
+          gh release download "$TAG" --dir release
+          mv release/release.sig .
+          uvx --from model-signing==1.1.1 --with certifi --with pyopenssl model_signing \
+            verify sigstore release --signature release.sig \
+            --identity "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/${RELEASE_WORKFLOW}@refs/tags/${TAG}" \
+            --identity_provider https://token.actions.githubusercontent.com
+          (cd release && sha256sum -c SHA256SUMS)
+
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/setup-kubectl@v5
+      - uses: azure/aks-set-context@v5
+        with:
+          resource-group: ${{ vars.AKS_RESOURCE_GROUP }}
+          cluster-name: ${{ vars.AKS_CLUSTER_NAME }}
+          use-kubelogin: "true"
+
+      - name: Deploy pinned by digest
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
+          sed "s|MODEL_IMAGE|$IMAGE@$DIGEST|" labs/week_24/deploy/triage-server.yaml \
+            | kubectl apply -n "$NAMESPACE" -f -
+          kubectl annotate -n "$NAMESPACE" deploy/triage-server --overwrite \
+            "kubernetes.io/change-cause=$TAG $DIGEST run ${GITHUB_RUN_ID}"
+          kubectl rollout status -n "$NAMESPACE" deploy/triage-server --timeout=300s
+
+      - name: Post-deploy eval gate against the live Service
+        id: gate
+        env:
+          GATE_LIMIT: ${{ inputs.gate-limit }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          kubectl port-forward -n "$NAMESPACE" svc/triage-server 18080:8080 > port-forward.log 2>&1 &
+          for _ in $(seq 30); do curl -sf http://127.0.0.1:18080/health && break; sleep 1; done
+          LIMIT=()
+          if [ "$GATE_LIMIT" != "0" ]; then LIMIT=(--limit "$GATE_LIMIT"); fi
+          uv run python -m labs.week_24.post_deploy_gate --base-url http://127.0.0.1:18080 \
+            "${LIMIT[@]}" --json gate.json --markdown gate.md --title "Post-deploy gate $TAG"
+          cat gate.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Roll back on a failed gate
+        if: failure() && steps.gate.conclusion == 'failure'
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          kubectl rollout undo -n "$NAMESPACE" deploy/triage-server
+          kubectl rollout status -n "$NAMESPACE" deploy/triage-server --timeout=300s
+          kubectl rollout history -n "$NAMESPACE" deploy/triage-server >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::Post-deploy gate failed for $TAG; rolled back."
+
+      - name: Keep the gate report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: post-deploy-gate-${{ inputs.tag }}
+          path: |
+            gate.json
+            gate.md
+          if-no-files-found: ignore

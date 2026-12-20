@@ -1,0 +1,8 @@
+# A model image: the model file and nothing else, for Kubernetes image volumes
+# (spec.volumes[].image) and KServe's oci+native:// storage URI. Build context = release dir.
+#   docker build -f labs/week_24/deploy/Dockerfile.model -t <registry>/triage-model:<tag> <release-dir>
+# For KServe's oci:// "modelcar" sidecar use `FROM busybox` instead: KServe runs a shell in it.
+FROM scratch
+COPY model.gguf /models/model.gguf
+LABEL org.opencontainers.image.title="issue-triage model" \
+      org.opencontainers.image.licenses="Apache-2.0"

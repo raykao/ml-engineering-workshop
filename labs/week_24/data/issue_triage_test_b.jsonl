@@ -1,0 +1,40 @@
+{"id": 101, "title": "Helm chart upgrade deletes the persistent volume claim", "body": "After running helm upgrade from 1.4 to 1.5 the PVC is removed and all stored data is lost. Values file unchanged.", "label": "bug"}
+{"id": 102, "title": "Let us pin the runner image version in the config", "body": "We want to choose a specific runner image tag in the YAML so upgrades do not surprise us.", "label": "feature"}
+{"id": 103, "title": "Which ports need to be open for the agent to connect?", "body": "Our firewall team is asking which outbound ports and hosts the agent uses. Is there a list?", "label": "question"}
+{"id": 104, "title": "The CLI help text and the website disagree about --force", "body": "The website says --force skips confirmation, but the help text says it overwrites files. The docs need to say which one is right.", "label": "docs"}
+{"id": 105, "title": "Search returns no results for terms with accents", "body": "Searching for 'caf\u00e9' returns nothing although several records contain it. Searching 'cafe' works.", "label": "bug"}
+{"id": 106, "title": "Expose a gRPC API alongside REST", "body": "Our internal services all speak gRPC. A gRPC endpoint would remove a translation layer we maintain.", "label": "feature"}
+{"id": 107, "title": "Is it safe to run two instances against the same database?", "body": "We want high availability. Can two replicas share one Postgres database, or will they conflict?", "label": "question"}
+{"id": 108, "title": "No example for configuring TLS with a custom CA", "body": "The TLS page lists the options but has no example for a private certificate authority. A worked example would help.", "label": "docs"}
+{"id": 109, "title": "Progress bar stuck at 99 percent after the export finishes", "body": "The export file is complete and downloadable, but the UI keeps showing 99% until the page is reloaded.", "label": "bug"}
+{"id": 110, "title": "Add an option to squash commits when syncing forks", "body": "When the bot syncs a fork it creates many small commits. An option to squash them into one would keep history clean.", "label": "feature"}
+{"id": 111, "title": "How are rate limits calculated for organisation tokens?", "body": "Are limits per token, per user or per organisation? We keep hitting 429s and want to understand why.", "label": "question"}
+{"id": 112, "title": "Glossary page missing several terms used in the tutorial", "body": "The tutorial uses words like workspace, stage and gate that are not defined in the glossary. Please add them.", "label": "docs"}
+{"id": 113, "title": "Scheduled job runs twice after daylight saving change", "body": "On the night the clocks changed, our 2am job ran twice. It should run exactly once.", "label": "bug"}
+{"id": 114, "title": "Provide an official Terraform provider", "body": "We manage everything else with Terraform. An official provider for projects and permissions would be very useful.", "label": "feature"}
+{"id": 115, "title": "What happens to queued jobs when I upgrade the server?", "body": "Do jobs waiting in the queue survive a rolling upgrade, or do we need to drain first?", "label": "question"}
+{"id": 116, "title": "Architecture diagram is outdated after the v5 redesign", "body": "The diagram on the overview page still shows the old message broker that was removed in v5.", "label": "docs"}
+{"id": 117, "title": "Uploading a file with a space in its name returns 400", "body": "Files named like 'my report.pdf' fail with Bad Request. Renaming to my_report.pdf works.", "label": "bug"}
+{"id": 118, "title": "Allow filtering the audit log by user and date range", "body": "The audit log has thousands of entries. Filters for actor and time window would make investigations faster.", "label": "feature"}
+{"id": 119, "title": "Can I self-host the dashboard without the cloud account?", "body": "We are in an air-gapped environment. Does the dashboard work fully offline?", "label": "question"}
+{"id": 120, "title": "Spelling mistakes throughout the Spanish translation of the guide", "body": "The Spanish user guide has many spelling errors, for example 'configuracion' without the accent.", "label": "docs"}
+{"id": 121, "title": "Dark mode makes error messages unreadable", "body": "In dark mode the red error text is drawn on a dark red background and cannot be read.", "label": "bug"}
+{"id": 122, "title": "Send a notification when a deployment needs approval", "body": "Approvers miss pending deployments. An email or Slack notification would speed things up.", "label": "feature"}
+{"id": 123, "title": "Why is my cache hit rate always zero?", "body": "I enabled the cache as described, but every run reports 0 hits. Am I missing a setting?", "label": "question"}
+{"id": 124, "title": "API reference does not list the possible error codes", "body": "Each endpoint page should list which error codes it can return and what they mean.", "label": "docs"}
+{"id": 125, "title": "Memory usage doubles every time the config is reloaded", "body": "Each SIGHUP reload adds about 200 MB that is never freed. After a few reloads the process is killed.", "label": "bug"}
+{"id": 126, "title": "Support Markdown in issue templates", "body": "Our templates would be much clearer if headings and checklists were rendered as Markdown.", "label": "feature"}
+{"id": 127, "title": "Does the free tier include private repositories?", "body": "We are a small team evaluating the product. Are private repositories available without paying?", "label": "question"}
+{"id": 128, "title": "Installation guide skips the step that creates the service account", "body": "Following the install guide exactly fails because the service account is never created. The missing step should be added.", "label": "docs"}
+{"id": 129, "title": "Retry button resubmits the form with empty fields", "body": "After a validation error, clicking Retry sends a request with all fields blank.", "label": "bug"}
+{"id": 130, "title": "Add a dry-run mode to the migration command", "body": "We would like to see which changes a migration will make before applying them.", "label": "feature"}
+{"id": 131, "title": "Is there a recommended way to back up the configuration?", "body": "What is the best practice for backing up settings before an upgrade?", "label": "question"}
+{"id": 132, "title": "Video tutorial links on the learning page are dead", "body": "All three video links on the learning page lead to 'video unavailable'. Please update or remove them.", "label": "docs"}
+{"id": 133, "title": "Totals in the CSV export differ from the dashboard", "body": "The dashboard shows 1,204 events for March but the exported CSV sums to 1,187.", "label": "bug"}
+{"id": 134, "title": "Make the session timeout configurable", "body": "Thirty minutes is too short for our analysts. Admins should be able to set the timeout.", "label": "feature"}
+{"id": 135, "title": "How do I contribute a translation?", "body": "I would like to translate the interface into Portuguese. Where do I start?", "label": "question"}
+{"id": 136, "title": "README badges point to the old CI system", "body": "The build badge in the README still links to the old CI service, which was shut down.", "label": "docs"}
+{"id": 137, "title": "Cannot log in after changing my email address", "body": "After updating my email in settings, neither the old nor the new address works for login.", "label": "bug"}
+{"id": 138, "title": "Add support for WebAuthn passkeys", "body": "Passwords are a pain. Passkey support would improve security and convenience for our users.", "label": "feature"}
+{"id": 139, "title": "Can the agent run as a non-root user?", "body": "Our security policy forbids root containers. Is running as an unprivileged user supported?", "label": "question"}
+{"id": 140, "title": "Configuration reference lists a default that is wrong", "body": "The reference says max_connections defaults to 100, but the code sets it to 50. Please correct the docs.", "label": "docs"}

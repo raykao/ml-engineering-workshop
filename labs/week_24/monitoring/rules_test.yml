@@ -1,0 +1,83 @@
+# promtool unit tests for rules.yml. Run (no local install needed):
+#   docker run --rm -v "$PWD/labs/week_24/monitoring:/w:ro" -w /w --entrypoint promtool \
+#     prom/prometheus:v3.17.0 test rules rules_test.yml
+rule_files: [rules.yml]
+evaluation_interval: 1m
+
+tests:
+  # Healthy server: 20 tokens/s at 50 ms per token, nothing queued, canary fine.
+  - interval: 1m
+    input_series:
+      - series: 'llamacpp:tokens_predicted_total{job="triage-server",pod="a"}'
+        values: '0+1200x10'
+      - series: 'llamacpp:tokens_predicted_seconds_total{job="triage-server",pod="a"}'
+        values: '0+60x10'
+      - series: 'llamacpp:prompt_tokens_total{job="triage-server",pod="a"}'
+        values: '0+6000x10'
+      - series: 'llamacpp:prompt_seconds_total{job="triage-server",pod="a"}'
+        values: '0+6x10'
+      - series: 'llamacpp:requests_deferred{job="triage-server",pod="a"}'
+        values: '0x10'
+      - series: 'up{job="triage-server",pod="a"}'
+        values: '1x10'
+      - series: 'triage_canary_accuracy{job="canary"}'
+        values: '0.97x10'
+    promql_expr_test:
+      - expr: triage:generated_tokens:rate5m
+        eval_time: 10m
+        exp_samples: [{labels: 'triage:generated_tokens:rate5m', value: 20}]
+      - expr: triage:time_per_output_token_seconds:mean5m
+        eval_time: 10m
+        exp_samples: [{labels: 'triage:time_per_output_token_seconds:mean5m', value: 0.05}]
+      - expr: triage:prompt_seconds_per_token:mean5m
+        eval_time: 10m
+        exp_samples: [{labels: 'triage:prompt_seconds_per_token:mean5m', value: 0.001}]
+    alert_rule_test:
+      - {eval_time: 10m, alertname: TriageServerDown, exp_alerts: []}
+      - {eval_time: 10m, alertname: TriageQueueBacklog, exp_alerts: []}
+      - {eval_time: 10m, alertname: TriageSlowDecode, exp_alerts: []}
+      - {eval_time: 10m, alertname: TriageCanaryAccuracyLow, exp_alerts: []}
+
+  # Unhealthy: scrape fails, queue builds, decode slows to 200 ms/token, canary drops (the
+  # wrong model was shipped), then the canary stops reporting.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="triage-server",pod="a"}'
+        values: '1 1 0 0 0 0'
+      - series: 'llamacpp:requests_deferred{job="triage-server",pod="a"}'
+        values: '0 2 6 6 6 6 6 6 6 6 6 6'
+      - series: 'llamacpp:tokens_predicted_total{job="triage-server",pod="a"}'
+        values: '0+300x20'
+      - series: 'llamacpp:tokens_predicted_seconds_total{job="triage-server",pod="a"}'
+        values: '0+60x20'
+      - series: 'triage_canary_accuracy{job="canary"}'
+        values: '0.97 0.97 0.30 0.30'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: TriageServerDown
+        exp_alerts: []  # down for 1m: still pending (for: 2m)
+      - eval_time: 5m
+        alertname: TriageServerDown
+        exp_alerts:
+          - exp_labels: {severity: page, job: triage-server, pod: a}
+            exp_annotations: {summary: "triage-server pod a is not being scraped"}
+      - eval_time: 8m
+        alertname: TriageQueueBacklog
+        exp_alerts:
+          - exp_labels: {severity: ticket}
+            exp_annotations: {summary: "6 requests waiting for a slot: scale out or add slots"}
+      - eval_time: 15m
+        alertname: TriageSlowDecode
+        exp_alerts:
+          - exp_labels: {severity: ticket}
+            exp_annotations: {summary: "mean time per output token 200ms (SLO 100ms)"}
+      - eval_time: 2m
+        alertname: TriageCanaryAccuracyLow
+        exp_alerts:
+          - exp_labels: {severity: page, job: canary}
+            exp_annotations: {summary: "canary accuracy 0.3 < 0.85: roll back (kubectl rollout undo)"}
+      - eval_time: 3h
+        alertname: TriageCanaryMissing
+        exp_alerts:
+          - exp_labels: {severity: ticket}
+            exp_annotations: {summary: "no canary eval result for 2 hours"}
