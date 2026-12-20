@@ -28,7 +28,7 @@ jobs:
       artifact-metadata: write # let actions/attest record the artifact's storage location
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - name: Install locked dependencies

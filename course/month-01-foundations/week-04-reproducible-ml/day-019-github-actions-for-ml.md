@@ -123,7 +123,7 @@ A common split: PR CI trains a **small** model on a fixed sample and gates on it
 
 **Caching:**
 
-- `astral-sh/setup-uv@v10` with `enable-cache: true` caches packages keyed on `uv.lock`.
+- `astral-sh/setup-uv@v10.4.2` with `enable-cache: true` caches packages keyed on `uv.lock`. (Unlike `actions/checkout@v7`, `setup-uv` publishes only exact release tags, with no floating `@v10` tag, so pin a full version or, better, a commit SHA.)
 - `actions/cache@v6` on `.dvc/cache`, keyed on `hashFiles('**/*.dvc', 'dvc.lock')`, avoids re-downloading unchanged data. Restore keys allow partial hits, and `dvc pull` then fetches only what's missing.
 
 The usual per-repository cache quotas still apply, so very large datasets belong in the Data Version Control (DVC) remote, not the Actions cache.
