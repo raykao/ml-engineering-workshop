@@ -1,0 +1,177 @@
+# Day 59 reference workflow: the capstone's CI/CD. Copy to .github/workflows/ci-cd.yml in your repo
+# and adjust the paths (the labs/week_12 prefix) and IMAGE.
+#
+#   test -> train-and-gate -> build-and-attest -> deploy (approval) -> smoke test
+#
+# The eval gate (evals.yaml) is a *required* step before an image exists at all: a model that fails
+# its evals never gets a tag to deploy. Deployment is by image digest, and the digest is the one that
+# was attested, so `gh attestation verify` is meaningful.
+#
+# Required setup: a `production` environment with required reviewers and a KUBE_CONFIG secret
+# (a kubeconfig for a service account that can only touch the `capstone` namespace).
+name: ci-cd
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}/failure-predictor
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check labs/week_12
+      - name: Unit tests
+        run: uv run pytest labs/week_12 -q
+
+  train-and-gate:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      model_sha256: ${{ steps.package.outputs.model_sha256 }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Validate data
+        run: uv run python -m labs.week_11.validation
+      - name: Train, package and track
+        id: package
+        run: |
+          uv run python -m labs.week_12.pipeline --out-dir out --version "${GITHUB_SHA::12}"
+          echo "model_sha256=$(sha256sum out/bundle/model.onnx | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Eval gate
+        run: |
+          uv run python -m labs.week_12.eval_gate \
+            --bundle out/bundle \
+            --reference out/parity_reference.npy \
+            --report out/gate.json
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: candidate
+          path: |
+            out/bundle
+            out/gate.json
+          if-no-files-found: error
+
+  build-and-attest:
+    needs: train-and-gate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # push the image to GHCR
+      id-token: write # OIDC token that Sigstore turns into a short-lived signing certificate
+      attestations: write # store the attestation with the repository
+      artifact-metadata: write # let actions/attest record the artifact's storage location
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - uses: actions/download-artifact@v8
+        with:
+          name: candidate
+          path: candidate
+      - name: Re-verify the gated bundle (it crossed a job boundary)
+        working-directory: candidate/bundle
+        run: sha256sum -c SHA256SUMS
+      - name: Assemble the build context
+        run: uv run python -m labs.week_12.build_context --bundle candidate/bundle --dest build-context
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@v6
+        id: meta
+        with:
+          images: ${{ env.IMAGE }}
+          tags: type=sha
+      - name: Build and push
+        id: push
+        uses: docker/build-push-action@v7
+        with:
+          context: build-context
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+      - name: Attest the image
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+  deploy:
+    needs: [train-and-gate, build-and-attest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production # configure required reviewers: a human approves the rollout
+    permissions:
+      contents: read
+    env:
+      DIGEST: ${{ needs.build-and-attest.outputs.digest }}
+      MODEL_SHA256: ${{ needs.train-and-gate.outputs.model_sha256 }}
+      GH_TOKEN: ${{ github.token }}
+      KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - name: Install locked dependencies (the smoke test reuses the payload helpers)
+        run: uv sync --locked
+      - name: Verify the attestation before deploying
+        run: gh attestation verify "oci://${IMAGE}@${DIGEST}" --repo "$GITHUB_REPOSITORY"
+      - name: Configure kubectl
+        run: |
+          install -m 600 /dev/null "$RUNNER_TEMP/kubeconfig"
+          printf '%s' "$KUBE_CONFIG" > "$RUNNER_TEMP/kubeconfig"
+          echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+      - name: Roll out by digest
+        run: |
+          kubectl kustomize labs/week_12/k8s \
+            | sed "s|image: ghcr.io/example/failure-predictor:latest|image: ${IMAGE}@${DIGEST}|" \
+            | kubectl apply -f -
+          kubectl -n capstone rollout status deployment/failure-predictor --timeout=180s
+      - name: Smoke test through a port-forward
+        run: |
+          kubectl -n capstone port-forward svc/failure-predictor 8080:80 &
+          sleep 5
+          uv run python -m labs.week_12.smoke --url http://127.0.0.1:8080 \
+            --expect-sha256 "$MODEL_SHA256" --expect-name build-failure-predictor
+      - name: Roll back if the smoke test failed
+        if: failure()
+        run: kubectl -n capstone rollout undo deployment/failure-predictor

@@ -1,0 +1,95 @@
+# Day 54 reference workflow: a continuous-training pipeline for the CI-failure predictor.
+# Copy to .github/workflows/retrain.yml in your ml-lab repo.
+#
+# train-and-gate: retrain a challenger, register it, compare it with the registered champion.
+# promote:        only if the gate passed; runs in the `production` environment, which you configure
+#                 with required reviewers (a human approves the alias move).
+#
+# Triggers: a weekly schedule, a manual run, and a `drift-detected` repository_dispatch event that
+# your monitoring job fires, for example:
+#   gh api repos/OWNER/REPO/dispatches -f event_type=drift-detected
+#
+# The MLflow tracking server URI lives in a repository variable (MLFLOW_TRACKING_URI). If your
+# server needs credentials, add them as secrets and expose them as MLFLOW_TRACKING_USERNAME and
+# MLFLOW_TRACKING_PASSWORD (or a token) on both jobs.
+name: retrain
+
+on:
+  schedule:
+    - cron: "17 3 * * 1" # Mondays 03:17 UTC; an off-peak minute avoids the top-of-hour queue
+  workflow_dispatch:
+    inputs:
+      family:
+        description: Model family to train
+        type: choice
+        options: [logreg, hgb]
+        default: logreg
+  repository_dispatch:
+    types: [drift-detected]
+
+permissions:
+  contents: read
+
+# Two retrains must never race to move the same alias.
+concurrency:
+  group: retrain
+  cancel-in-progress: false
+
+env:
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+  MLFLOW_TRACKING_URI: ${{ vars.MLFLOW_TRACKING_URI }}
+
+jobs:
+  train-and-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      promote: ${{ steps.retrain.outputs.promote }}
+      challenger_version: ${{ steps.retrain.outputs.challenger_version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Validate data
+        run: uv run python -m labs.week_11.validation
+      - name: Train challenger and run the gate
+        id: retrain
+        env:
+          FAMILY: ${{ inputs.family || 'logreg' }}
+        run: uv run python -m labs.week_11.retrain --tracking-uri "$MLFLOW_TRACKING_URI" --family "$FAMILY" --out-dir out
+      - name: Summarise
+        if: always()
+        run: |
+          {
+            echo "### Retrain decision"
+            echo '```json'
+            cat out/decision.json || echo '{}'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: decision
+          path: out/decision.json
+          if-no-files-found: warn
+
+  promote:
+    needs: train-and-gate
+    if: needs.train-and-gate.outputs.promote == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Move the champion alias
+        env:
+          VERSION: ${{ needs.train-and-gate.outputs.challenger_version }}
+        run: uv run python -m labs.week_11.retrain --tracking-uri "$MLFLOW_TRACKING_URI" --only-promote "$VERSION"

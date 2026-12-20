@@ -1,0 +1,87 @@
+# Day 45 reference workflow: build the model bundle, push it as an OCI image to GHCR, and attach
+# signed SLSA build-provenance attestations to both the file and the image.
+# Copy to .github/workflows/package-and-attest.yml in your ml-lab repo (adjust the paths).
+name: package-and-attest
+
+on:
+  push:
+    tags: ["model-v*"]
+  workflow_dispatch:
+
+# Default to read-only; the job below asks for the three extra scopes attestation needs.
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}/build-failure-model
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # push the image to GHCR
+      id-token: write # request the short-lived OIDC token that Sigstore turns into a signing certificate
+      attestations: write # store the attestation with the repository
+      artifact-metadata: write # let actions/attest record the artifact's storage location
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Build the release bundle (model, card, manifest, checksums)
+        run: uv run python labs/week_09/day_045_package_and_sign.py
+        # Steps that need cosign or a local registry skip themselves in CI.
+
+      - name: Verify bundle checksums
+        working-directory: labs/week_09/output/day45/bundle
+        run: sha256sum -c SHA256SUMS
+
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@v6
+        id: meta
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=match,pattern=model-v(.*),group=1
+            type=sha
+      - name: Build and push the artifact image
+        id: push
+        uses: docker/build-push-action@v7
+        with:
+          context: labs/week_09/output/day45
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      # Attest the file consumers download directly...
+      - name: Attest model.onnx
+        uses: actions/attest@v4
+        with:
+          subject-path: labs/week_09/output/day45/bundle/model.onnx
+
+      # ...and the image, by digest. push-to-registry stores the attestation next to the image so
+      # that `gh attestation verify oci://...` and admission controllers can find it.
+      - name: Attest the image
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+      - name: Verify what we just attested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify labs/week_09/output/day45/bundle/model.onnx --repo "$GITHUB_REPOSITORY"
+          gh attestation verify "oci://${IMAGE}@${{ steps.push.outputs.digest }}" --repo "$GITHUB_REPOSITORY"

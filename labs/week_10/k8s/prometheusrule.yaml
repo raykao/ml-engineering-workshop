@@ -1,0 +1,93 @@
+# Prometheus Operator rules for the failure-predictor service: 99.9% availability and 99% of
+# requests under 100 ms, both over 30 days. Multi-window, multi-burn-rate alerts after the
+# Google SRE Workbook, chapter 5. Every metric below is exported by service/observability.py;
+# test_observability_rules.py checks that, and checks the thresholds against slo.py.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: failure-predictor-slo
+  namespace: ml-serving
+  labels:
+    release: kube-prometheus-stack # whatever label your Prometheus uses to select rules
+spec:
+  groups:
+    - name: failure-predictor.sli
+      rules:
+        - record: failure_predictor:error_ratio:rate5m
+          expr: |
+            sum(rate(http_requests_total{route="/v1/predict",status="5xx"}[5m]))
+            /
+            sum(rate(http_requests_total{route="/v1/predict"}[5m]))
+        - record: failure_predictor:error_ratio:rate30m
+          expr: |
+            sum(rate(http_requests_total{route="/v1/predict",status="5xx"}[30m]))
+            /
+            sum(rate(http_requests_total{route="/v1/predict"}[30m]))
+        - record: failure_predictor:error_ratio:rate1h
+          expr: |
+            sum(rate(http_requests_total{route="/v1/predict",status="5xx"}[1h]))
+            /
+            sum(rate(http_requests_total{route="/v1/predict"}[1h]))
+        - record: failure_predictor:error_ratio:rate6h
+          expr: |
+            sum(rate(http_requests_total{route="/v1/predict",status="5xx"}[6h]))
+            /
+            sum(rate(http_requests_total{route="/v1/predict"}[6h]))
+        - record: failure_predictor:slow_ratio:rate5m
+          expr: |
+            1 - (
+              sum(rate(http_request_duration_seconds_bucket{route="/v1/predict",le="0.1"}[5m]))
+              /
+              sum(rate(http_request_duration_seconds_count{route="/v1/predict"}[5m]))
+            )
+    - name: failure-predictor.alerts
+      rules:
+        - alert: FailurePredictorErrorBudgetFastBurn
+          expr: |
+            failure_predictor:error_ratio:rate1h > (14.4 * 0.001)
+            and
+            failure_predictor:error_ratio:rate5m > (14.4 * 0.001)
+          for: 2m
+          labels:
+            severity: page
+          annotations:
+            summary: Burning the 30-day error budget at more than 14.4x
+            description: At this rate the whole budget is gone in about 50 hours.
+        - alert: FailurePredictorErrorBudgetSlowBurn
+          expr: |
+            failure_predictor:error_ratio:rate6h > (6 * 0.001)
+            and
+            failure_predictor:error_ratio:rate30m > (6 * 0.001)
+          for: 15m
+          labels:
+            severity: page
+          annotations:
+            summary: Burning the 30-day error budget at more than 6x
+        - alert: FailurePredictorLatencySLO
+          expr: failure_predictor:slow_ratio:rate5m > 0.05
+          for: 10m
+          labels:
+            severity: ticket
+          annotations:
+            summary: More than 5% of predictions take longer than 100 ms
+        - alert: FailurePredictorNoTraffic
+          expr: sum(rate(predictions_total[10m])) == 0
+          for: 15m
+          labels:
+            severity: ticket
+          annotations:
+            summary: No predictions scored for 15 minutes (upstream broken, or the route moved)
+        - alert: FailurePredictorScoreDistributionShift
+          # The model's own output is a drift signal that needs no labels: the share of
+          # predictions above the decision threshold, compared with the previous week.
+          expr: |
+            abs(
+              sum(rate(predictions_total{outcome="fail"}[1h])) / sum(rate(predictions_total[1h]))
+              -
+              sum(rate(predictions_total{outcome="fail"}[1h] offset 1w)) / sum(rate(predictions_total[1h] offset 1w))
+            ) > 0.10
+          for: 1h
+          labels:
+            severity: ticket
+          annotations:
+            summary: Predicted-failure rate moved more than 10 points versus last week
