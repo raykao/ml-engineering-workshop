@@ -337,6 +337,7 @@ Prompts:
 1. **Sliding-window cache.** Modify `KVCache` to keep only the last W positions (a ring buffer) and mask accordingly. Check that with W ≥ the sequence length the output is unchanged, then measure memory with W = 128.
 2. **Quantised cache.** Store K and V as int8 with one scale per head and token, dequantising when used. How much memory does it save, and how much do the logits change on your Week 14 model?
 3. **Prefix caching.** Build a cache for a fixed system prompt once, then copy it for several different user prompts. Measure the TTFT saving on SmolLM2 with a 300-token system prompt.
+
 ## Further reading
 
 - Pope et al., [Efficiently Scaling Transformer Inference](https://arxiv.org/abs/2211.05102) (2022).
