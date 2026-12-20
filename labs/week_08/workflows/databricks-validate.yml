@@ -1,0 +1,67 @@
+# Day 38 reference workflow: validate the Databricks bundle on every pull request.
+# Copy to .github/workflows/databricks-validate.yml in your own repo and adjust the paths (this template
+# uses the workshop layout: labs/week_08/...).
+#
+# Not executed in the reference run: needs a Databricks workspace, a service principal and a federation
+# policy (see Day 38). The local test job needs none of that.
+#
+# Authentication is OpenID Connect (OIDC) workload identity federation: GitHub mints a short-lived token for
+# this job and Databricks exchanges it for an access token. No secret is stored in GitHub.
+# Docs: https://docs.databricks.com/aws/en/dev-tools/auth/provider-github
+name: databricks-validate
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "labs/week_08/**"
+      - "pyproject.toml"
+      - "uv.lock"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # lets the job request an OIDC token; nothing else gets write access
+
+concurrency:
+  group: databricks-validate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked --group month-02
+      - name: Lint
+        run: uv run ruff check labs/week_08
+      - name: Tests (local path - pandas, delta-rs, torch, SQLite MLflow)
+        run: uv run pytest -q labs/week_08
+
+  validate:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The environment name becomes part of the OIDC subject claim:
+    #   repo:<org>/<repo>:environment:dev
+    # which is what the federation policy on the service principal matches.
+    environment: dev
+    env:
+      DATABRICKS_AUTH_TYPE: github-oidc
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }} # the service principal's application ID (not a secret)
+    steps:
+      - uses: actions/checkout@v7
+      # Pinned to a tag. The Databricks docs show @main, which moves under you.
+      - uses: databricks/setup-cli@v1.32.0
+      - name: Validate the bundle
+        working-directory: labs/week_08/bundle
+        run: databricks bundle validate -t dev

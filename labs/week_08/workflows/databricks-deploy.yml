@@ -1,0 +1,54 @@
+# Day 38 reference workflow: deploy the bundle to production and run the training job.
+# Copy to .github/workflows/databricks-deploy.yml in your own repo and adjust the paths.
+#
+# Not executed in the reference run: needs a Databricks workspace, a service principal and a federation
+# policy (see Day 38).
+#
+# Deployment is a human decision: the `prod` GitHub environment should require a reviewer, and the OIDC
+# federation policy should only trust `repo:<org>/<repo>:environment:prod`.
+name: databricks-deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "labs/week_08/**"
+  workflow_dispatch:
+    inputs:
+      run_job:
+        description: Run the training job after deploying
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write
+
+# Never run two deployments of the same bundle at once, and never cancel one halfway.
+concurrency:
+  group: databricks-deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: prod
+    env:
+      DATABRICKS_AUTH_TYPE: github-oidc
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ vars.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_BUNDLE_TARGET: prod
+    defaults:
+      run:
+        working-directory: labs/week_08/bundle
+    steps:
+      - uses: actions/checkout@v7
+      - uses: databricks/setup-cli@v1.32.0
+      - name: Validate
+        run: databricks bundle validate
+      - name: Deploy
+        run: databricks bundle deploy
+      - name: Run the training job (the job itself applies the evaluation gate)
+        if: github.event_name == 'push' || inputs.run_job
+        run: databricks bundle run train_ci_failure_net

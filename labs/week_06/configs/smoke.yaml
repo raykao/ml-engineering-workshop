@@ -1,0 +1,11 @@
+# A fast configuration for smoke tests and CI: a tiny network trained for a few epochs.
+seed: 0
+hidden: [16]
+dropout: 0.0
+lr: 0.003
+weight_decay: 0.0
+batch_size: 512
+max_epochs: 3
+patience: 2
+engineered_features: true
+experiment: day-30-lightning-smoke

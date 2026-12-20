@@ -1,0 +1,11 @@
+# Base configuration for the CI-runs MLP. Override on the command line with --set key=value.
+seed: 0
+hidden: [64, 32]
+dropout: 0.1
+lr: 0.001
+weight_decay: 0.0001
+batch_size: 256
+max_epochs: 30
+patience: 4
+engineered_features: true
+experiment: day-30-lightning
