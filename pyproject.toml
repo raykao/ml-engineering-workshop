@@ -25,6 +25,63 @@ dev = [
     "ruff>=0.6",
     "nbmake>=1.5",
 ]
+# Per-month dependency groups. Install with e.g. `uv sync --group month-02`.
+month-02 = [
+    "torch>=2.5",
+    "torchvision>=0.20",
+    "lightning>=2.4",
+    "optuna>=4.0",
+    "transformers>=5.0",
+    "datasets>=3.0",
+    "huggingface-hub>=0.26",
+    "databricks-sdk>=0.40",
+]
+month-03 = [
+    "onnx>=1.17",
+    "onnxruntime>=1.20",
+    "onnxscript>=0.1",
+    "skl2onnx>=1.17",
+    "torch>=2.5",
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+    "httpx>=0.27",
+    "locust>=2.32",
+    "shap>=0.46",
+    "pandera>=0.21",
+    "opentelemetry-sdk>=1.28",
+    "opentelemetry-exporter-otlp>=1.28",
+    "prometheus-client>=0.21",
+]
+month-04 = [
+    "torch>=2.5",
+    "tiktoken>=0.8",
+    "tokenizers>=0.20",
+    "transformers>=5.0",
+    "datasets>=3.0",
+    "sentence-transformers>=3.3",
+    "rank-bm25>=0.2",
+    "faiss-cpu>=1.9",
+]
+month-05 = [
+    "torch>=2.5",
+    "transformers>=5.0",
+    "datasets>=3.0",
+    "accelerate>=1.1",
+    "peft>=0.13",
+    "trl>=0.12",
+    "lm-eval>=0.4.5",
+    "inspect-ai>=0.3",
+    "evaluate>=0.4",
+]
+month-06 = [
+    "torch>=2.5",
+    "transformers>=5.0",
+    "huggingface-hub>=0.26",
+    "gguf>=0.10",
+    "openai>=1.55",
+    "onnxruntime>=1.20",
+    "httpx>=0.27",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -38,3 +95,13 @@ testpaths = ["labs"]
 
 [tool.ruff]
 line-length = 100
+
+# This course targets CPU-only hosts; pull CPU wheels for torch to avoid multi-GB CUDA downloads.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
+torchvision = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
