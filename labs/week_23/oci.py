@@ -6,7 +6,8 @@ Two shapes:
   volume does not unpack it (containerd 2.3 mounts an empty directory; see Day 112).
 - push_model_image: the "modelcar" layout (files under /models/ in a tar layer) plus a real
   image config whose rootfs.diff_ids lists that layer. Any container runtime can unpack it, so
-  it works as an image volume, a KServe modelcar (oci://), oci+native:// or oci+fetch://.
+  it works as an image volume, KServe oci+native:// or oci+fetch://. (KServe's oci:// modelcar
+  sidecar runs `sh -c "ln -sf ... && sleep infinity"`, so for oci:// add a busybox base layer.)
   Built without Docker, and reproducibly: the same files always give the same digest.
 """
 

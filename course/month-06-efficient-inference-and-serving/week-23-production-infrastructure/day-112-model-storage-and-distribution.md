@@ -92,7 +92,7 @@ Three things to notice:
 | **Raw ORAS artifact** | You (custom media types) | Your files as layers, your media types | Anything you write with `oras pull`; KServe's storage initializer with `oci+fetch://` expects an image shape, not this |
 | **KitOps ModelKit** | KitOps (CNCF sandbox project), the `kit` CLI | `application/vnd.kitops.modelkit.*` config and layers for model, code, datasets and docs, described by a `Kitfile` | `kit pull` / `kit unpack`; KitOps' own Kubernetes init container |
 | **CNCF ModelPack** | The CNCF [ModelPack specification](https://github.com/modelpack/model-spec) (vendor-neutral) | `application/vnd.cncf.model.*` media types (e.g. `application/vnd.cncf.model.weight.v1.tar`) | `kit pack --use-model-pack`, Docker Model Runner (`docker model package --format cncf`), the ModelPack tools |
-| **Modelcar / model image** | Convention: a normal OCI *image* whose file system holds the model (KServe's name is "modelcar") | Image config with `rootfs.diff_ids`, tar layers | Every container runtime: KServe `oci://` and `oci+native://`, Kubernetes image volumes, plain `FROM scratch` + `COPY` builds |
+| **Modelcar / model image** | Convention: a normal OCI *image* whose file system holds the model (KServe's name is "modelcar") | Image config with `rootfs.diff_ids`, tar layers | Every container runtime: Kubernetes image volumes, KServe `oci+native://` and `oci+fetch://`, plain `FROM scratch` + `COPY` builds. KServe `oci://` also needs a shell in the image (see below) |
 
 **Docker Model Runner** deserves a mention because it's on many laptops: `docker model pull ai/smollm2` pulls GGUF models packaged as OCI artifacts from Docker Hub, `docker model run` serves them through llama.cpp with an OpenAI-compatible API, and `docker model package --gguf ./model.gguf --push <ref>` publishes your own (`--format docker` or `--format cncf`).
 
@@ -123,7 +123,7 @@ There's a catch that the lab proves, and that most blog posts skip: the runtime 
 | `storageUri` scheme | Mechanism |
 | --- | --- |
 | `hf://org/model`, `s3://`, `gs://`, `https://` (Azure Blob), `pvc://` | The **storage initializer** init container downloads into an `emptyDir` (or the PVC is mounted) |
-| `oci://registry/repo:tag` | **Modelcar**: the image runs as a sidecar container sharing the pod's process namespace; the server reads the model through `/proc/<pid>/root` |
+| `oci://registry/repo:tag` | **Modelcar**: the image runs as a sidecar container sharing the pod's process namespace; the server reads the model through `/proc/<pid>/root`. The sidecar's command is `sh -c "ln -sf /proc/$$/root/models … && sleep infinity"`, so the image needs a shell: build it `FROM busybox`, not `FROM scratch` |
 | `oci+native://registry/repo:tag` | A Kubernetes **image volume** (needs a runtime that supports them) |
 | `oci+fetch://registry/repo:tag` | The storage initializer pulls the image's layers and extracts them (useful for air-gapped clusters or runtimes without image volumes) |
 

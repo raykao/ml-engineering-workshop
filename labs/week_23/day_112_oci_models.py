@@ -129,7 +129,8 @@ for name, extra in (("modelkit", []), ("modelpack", ["--use-model-pack"])):
 # ## 4. A "modelcar" image, built without Docker
 #
 # The model under /models/ in a tar layer, plus an image config whose rootfs.diff_ids lists the
-# layer. This is what KServe's oci:// (modelcar), oci+native:// and oci+fetch:// expect.
+# layer. This is what image volumes and KServe's oci+native:// and oci+fetch:// expect
+# (KServe's oci:// modelcar sidecar additionally needs a shell, i.e. a busybox base).
 
 # %%
 IMG = f"{REPO}/smollm2-135m-instruct:q4_k_m-image"
