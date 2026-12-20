@@ -1,0 +1,73 @@
+# Day 90 reference workflow: triage new GitHub issues with the Week 18 model.
+# Copy to .github/workflows/issue-triage.yml in your ml-lab repo. It assumes the exported model
+# (labs/week_18/triage_bot.py export) is published as a release asset named triage-bot.tar.gz.
+#
+# Security notes:
+# - Issue titles and bodies are attacker-controlled. They reach the script only through env vars,
+#   never through ${{ }} expressions inside `run:`, so they can't inject shell commands.
+# - The job gets only `issues: write` and `contents: read`; no secrets beyond GITHUB_TOKEN.
+# - Low-confidence predictions become a comment plus a `needs-triage` label for a human.
+name: issue-triage
+
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: "Issue number to (re)triage"
+        required: true
+        type: number
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: issue-triage-${{ github.event.issue.number || inputs.issue }}
+  cancel-in-progress: false
+
+env:
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+  MODEL_DIR: triage-bot
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Cache the base model
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface
+          key: hf-smollm2-135m-instruct
+
+      - name: Download the released triage model
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --pattern triage-bot.tar.gz --output triage-bot.tar.gz
+          mkdir -p "$MODEL_DIR" && tar -xzf triage-bot.tar.gz -C "$MODEL_DIR"
+
+      - name: Triage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            # No issue in the event payload: read the text with gh instead
+            ISSUE_TITLE="$(gh issue view "$ISSUE_NUMBER" --json title --jq .title)"
+            ISSUE_BODY="$(gh issue view "$ISSUE_NUMBER" --json body --jq .body)"
+            export ISSUE_TITLE ISSUE_BODY
+          fi
+          uv run python labs/week_18/triage_bot.py triage --model-dir "$MODEL_DIR" --apply \
+            | tee -a "$GITHUB_STEP_SUMMARY"

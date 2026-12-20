@@ -1,0 +1,25 @@
+# Azure Machine Learning (CLI v2) command job that runs the Day 84 QLoRA recipe on one A100.
+# NOT executed in the reference run. Create a compute cluster of Standard_NC24ads_A100_v4 nodes
+# (min 0 nodes, so it scales to zero) named gpu-a100, then submit from the repository root:
+#   az ml job create --file labs/week_18/configs/azureml_finetune_job.yml \
+#       --resource-group <rg> --workspace-name <ws>
+# Multi-GPU variant: change the command to
+#   accelerate launch --config_file labs/week_18/configs/accelerate_fsdp2.yaml <your bf16 LoRA script>
+# on a 4-GPU SKU. For multi-node, add `distribution: {type: pytorch, process_count_per_instance: 4}`,
+# set `resources.instance_count`, and run `python train.py` (Azure ML starts one process per GPU).
+$schema: https://azuremlschemas.azureedge.net/latest/commandJob.schema.json
+type: command
+display_name: triage-qwen3-1.7b-qlora
+experiment_name: month05-triage-finetune
+code: ../../..
+command: >-
+  pip install -q "transformers==5.24.1" "trl==1.20.0" "peft==0.22.0" bitsandbytes datasets pandas &&
+  python -c "from pathlib import Path; from labs.week_17.dataprep import load_clean_splits;
+  from labs.week_17.issues import write_jsonl; s = load_clean_splits();
+  [write_jsonl(s[k], Path(f'{k}_clean.jsonl')) for k in ('train', 'eval')]" &&
+  python labs/week_17/day_084_cloud_qlora_recipe.py
+environment:
+  image: pytorch/pytorch:2.16.0-cuda13.2-cudnn9-runtime
+compute: azureml:gpu-a100
+resources:
+  instance_count: 1

@@ -1,0 +1,17 @@
+task: issue_triage_mc
+dataset_path: json
+dataset_kwargs:
+  data_files:
+    test: labs/week_19/output/issue_triage_eval.jsonl
+test_split: test
+output_type: multiple_choice
+doc_to_text: "Title: {{title}}\n\n{{body}}"
+doc_to_choice: ["bug", "feature", "docs", "question"]
+doc_to_target: "{{label}}"
+target_delimiter: ""
+metric_list:
+  - metric: acc
+    aggregation: mean
+    higher_is_better: true
+metadata:
+  version: 1.0
