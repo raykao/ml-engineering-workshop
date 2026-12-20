@@ -1,0 +1,60 @@
+# The capstone's evals, written BEFORE the model (Day 56). The release gate, the CI workflow and the
+# monitoring job all read this one file; changing a number here is a reviewed pull request, not an
+# edit to a notebook. Every threshold carries the reason it was chosen.
+spec_version: 1
+name: build-failure-predictor
+decision: >-
+  Flag a CI run as likely to fail BEFORE it starts, so the team can route it to the extended
+  test lane. A person still reads the result; nothing is blocked automatically.
+threshold: 0.2 # the shipping threshold: about 2x the base failure rate of 0.22 flags the risky half
+
+quality:
+  # Point estimate and the lower end of a 95% bootstrap interval on the newest 20% of runs. The
+  # reference model scores about 0.714 [0.694, 0.733]; the floors leave room for sampling noise.
+  roc_auc_min: 0.68
+  roc_auc_ci_low_min: 0.65
+  # Of the runs that really fail, the share the model flags at the threshold. Missing a failing
+  # run costs a late red build; a false alarm costs some extra minutes of CI.
+  recall_at_threshold_min: 0.62
+  # Must beat a one-line heuristic (log of lines changed) by this much AUC, or the model is not
+  # earning its operational cost. The heuristic scores about 0.59 on the same rows.
+  baseline_auc_margin: 0.08
+  # Against the current champion (when one exists): the 95% paired-bootstrap interval of the AUC
+  # difference must not extend below minus this margin.
+  champion_noninferiority_margin: 0.005
+
+slices:
+  columns: [runner_os, language]
+  min_n: 200 # smaller slices are reported but not judged: too noisy to act on
+  max_auc_below_overall: 0.12
+
+behaviour:
+  # Every behavioural test from Week 11 (minimum functionality, invariance, directional) must pass.
+  must_pass: all
+
+parity:
+  # The ONNX file must reproduce the trained scikit-learn pipeline. Day 43: float32 arithmetic
+  # means "same" is a tolerance, not equality.
+  max_abs_diff: 1.0e-4
+  min_label_agreement: 1.0
+
+artifact:
+  max_size_mb: 5
+
+latency:
+  # In-process ONNX Runtime, one request of one row, one thread. This gates the model, not the
+  # network; the service SLO below covers the whole request path.
+  single_row_p95_ms_max: 25
+
+service_slo:
+  availability: 0.995
+  p95_latency_ms: 100
+  window_days: 28
+
+drift:
+  # Day 53 thresholds. PSI is a size-of-shift score; windows smaller than min_window_rows are too
+  # noisy to judge.
+  psi_watch: 0.10
+  psi_alert: 0.25
+  min_window_rows: 500
+  max_flag_rate_change: 0.15 # absolute change in the share of runs flagged at the threshold
