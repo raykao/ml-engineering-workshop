@@ -31,7 +31,7 @@ OUT.mkdir(parents=True)
 df = load_ci_runs()
 print("clean data problems:", validate(df) or "none")
 bad = df.copy()
-bad.loc[bad.index[:5], "duration_minutes"] = -3.0
+bad.loc[bad.index[:5], "lines_added"] = -3
 bad.loc[bad.index[5:8], "runner_os"] = "plan9"
 bad.loc[bad.index[8], "failed"] = 2
 for problem in validate(bad):
