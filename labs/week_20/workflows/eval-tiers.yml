@@ -1,0 +1,130 @@
+# Day 97 reference workflow: tiered LLM evals in GitHub Actions.
+# Copy to .github/workflows/eval-tiers.yml in your ml-lab repo.
+#
+# Tier 1, every pull request (minutes, no secrets): unit tests for the harness, the release CLI
+#   and the A/B maths, then a 30-item stratified smoke eval of the released adapter with the
+#   pull request's code. It catches broken prompts, parsing and packaging, not small regressions.
+# Tier 2, every push to main: the full eval split, gated against the release's stored results.
+# Tier 3, nightly: the same, plus the prompt-injection suites.
+#
+# The released adapter is a release asset (triage-adapter.tar.gz, about 10 MB) and so are its stored
+# results (release-results.tar.gz, stored by Day 100's release-gate.yml). Model replies are
+# cached with actions/cache. Restoring an *older* cache is safe because every cached reply is
+# keyed by the model's weight fingerprint, the prompt version and the item's content hash: only
+# replies that still match are reused.
+name: eval-tiers
+
+on:
+  pull_request:
+    paths:
+      - "labs/week_17/**"
+      - "labs/week_20/**"
+  push:
+    branches: [main]
+    paths:
+      - "labs/week_17/**"
+      - "labs/week_20/**"
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval-tiers-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+  HF_HUB_DISABLE_TELEMETRY: "1"
+  RESULTS: labs/week_20/output/release
+  CACHE_DIR: labs/week_20/output/cache
+
+jobs:
+  tier1-unit-and-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Unit tests (harness, release gate, A/B maths)
+        run: uv run pytest -q labs/week_20
+
+      - name: Download the released adapter
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --pattern triage-adapter.tar.gz --output adapter.tar.gz
+          mkdir -p adapters/release && tar -xzf adapter.tar.gz -C adapters/release
+
+      - name: Restore cached model replies
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.CACHE_DIR }}
+          key: eval-replies-${{ github.sha }}
+          restore-keys: eval-replies-
+
+      - name: Smoke eval (30 stratified items)
+        run: |
+          uv run python -m labs.week_20.release --results "$RESULTS" evaluate \
+            --model adapter:adapters/release --name pr --tier smoke --cache "$CACHE_DIR"
+
+  tier2-full-gate:
+    if: github.event_name != 'pull_request'
+    needs: tier1-unit-and-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Download the released adapter and its stored results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --pattern triage-adapter.tar.gz --output adapter.tar.gz
+          gh release download --pattern release-results.tar.gz --output results.tar.gz
+          mkdir -p adapters/release "$RESULTS"
+          tar -xzf adapter.tar.gz -C adapters/release
+          tar -xzf results.tar.gz -C "$RESULTS"
+
+      - name: Restore cached model replies
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.CACHE_DIR }}
+          key: eval-replies-${{ github.sha }}
+          restore-keys: eval-replies-
+
+      - name: Full eval with main's code (plus attack suites at night)
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          suites=(clean)
+          if [ "$EVENT" = "schedule" ]; then suites+=(direct hidden); fi
+          for suite in "${suites[@]}"; do
+            uv run python -m labs.week_20.release --results "$RESULTS" evaluate \
+              --model adapter:adapters/release --name main --suite "$suite" --cache "$CACHE_DIR"
+          done
+
+      - name: Gate main against the release (exit 1 blocks)
+        run: |
+          uv run python -m labs.week_20.release --results "$RESULTS" gate \
+            --baseline release --candidate main --report "$RESULTS/gate-report.md"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: eval-results
+          path: ${{ env.RESULTS }}
+          retention-days: 30

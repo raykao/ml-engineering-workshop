@@ -1,0 +1,4 @@
+# Release-gate waivers: one `SLICE: reason` per line, for the clean suite only.
+# Every waiver names its owner and a follow-up. The gate refuses a waiver for a slice that
+# isn't failing, so delete the line when the follow-up lands. Changes need the triage owner's review.
+label=feature: v1's feature recall came from over-predicting feature (precision 0.55, v2 1.00); v2 misses the unseen 'Would love to ...' phrasing. Owner: triage lead (Day 99). Follow-up: add paraphrased feature requests to train

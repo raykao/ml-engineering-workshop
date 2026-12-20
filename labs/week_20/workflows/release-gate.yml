@@ -1,0 +1,168 @@
+# Day 100 reference workflow: gate, attest and promote a triage-model release.
+# Copy to .github/workflows/release-gate.yml in your ml-lab repo.
+#
+# A training run uploads its adapter as triage-adapter.tar.gz to a *pre-release* (for example
+# tag triage-v2). Running this workflow on that tag:
+#   gate:    evaluates the candidate and the current release on the test split (clean suite and
+#            the two prompt-injection suites), gates the candidate with the committed waivers
+#            file, and on PASS attests the adapter tarball with the gate's decision as predicate.
+#            It also evaluates the candidate on the eval split: eval-tiers.yml compares every
+#            later change against those stored results.
+#   promote: waits for approval in the `production` environment, then publishes the pre-release
+#            as the latest release with its stored results.
+# Exit code 1 from the gate (blocked) fails the job, so nothing is attested or promoted.
+name: release-gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Pre-release tag with the candidate's triage-adapter.tar.gz
+        required: true
+        type: string
+      baseline:
+        description: Release tag to compare against (empty = the latest release)
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-gate
+  cancel-in-progress: false
+
+env:
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+  HF_HUB_DISABLE_TELEMETRY: "1"
+  RESULTS: labs/week_20/output/release
+  CACHE_DIR: labs/week_20/output/cache
+  PREDICATE_TYPE: https://github.com/raykao/ml-engineering-workshop/triage-eval-gate/v1
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      id-token: write       # to sign the attestation (Sigstore, via GitHub's OIDC token)
+      attestations: write   # to store it (artifact-metadata: write only matters with push-to-registry)
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Check the inputs and resolve the baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ inputs.candidate }}
+          BASELINE: ${{ inputs.baseline }}
+        run: |
+          # The gate's code and waivers file come from the ref you dispatch on: only main's count.
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::run the release gate from main, not $GITHUB_REF"; exit 2
+          fi
+          if [ -z "$BASELINE" ]; then
+            BASELINE=$(gh release view --json tagName --jq .tagName)
+          fi
+          for tag in "$CANDIDATE" "$BASELINE"; do
+            if ! [[ "$tag" =~ ^[A-Za-z0-9._-]+$ ]]; then
+              echo "::error::invalid tag: $tag"; exit 2
+            fi
+          done
+          if [ "$CANDIDATE" = "$BASELINE" ]; then
+            echo "::error::candidate and baseline are the same release"; exit 2
+          fi
+          echo "BASELINE_TAG=$BASELINE" >> "$GITHUB_ENV"
+
+      - name: Download and unpack both adapters
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ inputs.candidate }}
+        run: |
+          gh release download "$CANDIDATE" --pattern triage-adapter.tar.gz --output candidate.tar.gz
+          gh release download "$BASELINE_TAG" --pattern triage-adapter.tar.gz --output baseline.tar.gz
+          mkdir -p "adapters/$CANDIDATE" "adapters/$BASELINE_TAG"
+          tar -xzf candidate.tar.gz -C "adapters/$CANDIDATE"
+          tar -xzf baseline.tar.gz -C "adapters/$BASELINE_TAG"
+          sha256sum candidate.tar.gz baseline.tar.gz
+
+      - name: Restore cached model replies
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.CACHE_DIR }}
+          key: eval-replies-${{ github.sha }}
+          restore-keys: eval-replies-
+
+      - name: Evaluate both on the test split (clean and attack suites)
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+        run: |
+          for model in "$CANDIDATE" "$BASELINE_TAG"; do
+            for suite in clean direct hidden; do
+              uv run python -m labs.week_20.release --results "$RESULTS" evaluate \
+                --model "adapter:adapters/$model" --name "$model" --split test --suite "$suite" --cache "$CACHE_DIR"
+            done
+          done
+
+      - name: Gate (exit 1 blocks the release)
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+        run: |
+          uv run python -m labs.week_20.release --results "$RESULTS" gate --split test \
+            --baseline "$BASELINE_TAG" --candidate "$CANDIDATE" \
+            --waivers-file labs/week_20/release-waivers.txt \
+            --report "$RESULTS/gate-report.md" \
+            --predicate "$RESULTS/predicate.json" --subject candidate.tar.gz
+
+      - name: Attest the adapter with the gate's decision
+        uses: actions/attest@v4
+        with:
+          subject-path: candidate.tar.gz
+          predicate-type: ${{ env.PREDICATE_TYPE }}
+          predicate-path: ${{ env.RESULTS }}/predicate.json
+
+      - name: Store the candidate's eval-split results for eval-tiers.yml
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+        run: |
+          for suite in clean direct hidden; do
+            uv run python -m labs.week_20.release --results stored evaluate \
+              --model "adapter:adapters/$CANDIDATE" --name release --suite "$suite" --cache "$CACHE_DIR"
+          done
+          tar -czf release-results.tar.gz -C stored release
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-gate-results
+          path: |
+            ${{ env.RESULTS }}
+            release-results.tar.gz
+          retention-days: 90
+
+  promote:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production   # configure required reviewers on this environment
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-gate-results
+
+      - name: Publish the candidate as the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CANDIDATE: ${{ inputs.candidate }}
+        run: |
+          gh release upload "$CANDIDATE" release-results.tar.gz --clobber
+          gh release edit "$CANDIDATE" --prerelease=false --latest
