@@ -1,0 +1,49 @@
+# Day 111: the classic shape. The NVIDIA device plugin (installed by the GPU Operator, or by AKS
+# with --enable-managed-gpu) advertises whole GPUs as the extended resource nvidia.com/gpu.
+# Extended resources are integers, set in limits (requests default to limits), never overcommitted.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm-llama-3-1-8b
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: vllm-llama-3-1-8b}
+  template:
+    metadata:
+      labels: {app: vllm-llama-3-1-8b}
+    spec:
+      tolerations:
+        - {key: sku, operator: Equal, value: gpu, effect: NoSchedule}     # AKS docs' GPU pool taint
+        - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}     # common elsewhere
+      containers:
+        - name: vllm
+          image: vllm/vllm-openai:v0.35.0
+          args:
+            - --model=meta-llama/Llama-3.1-8B-Instruct
+            - --max-model-len=8192
+            - --gpu-memory-utilization=0.90   # share of GPU memory for weights + KV cache
+            - --max-num-seqs=128              # continuous-batching cap
+          env:
+            - name: HF_TOKEN
+              valueFrom: {secretKeyRef: {name: hf-token, key: token}}
+          ports:
+            - {name: http, containerPort: 8000}
+          resources:
+            limits: {nvidia.com/gpu: "1", cpu: "8", memory: 48Gi}
+            requests: {cpu: "4", memory: 32Gi}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            failureThreshold: 90  # up to 15 min to download + load weights + capture CUDA graphs
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+          volumeMounts:
+            - {name: dshm, mountPath: /dev/shm}       # NCCL / PyTorch shared memory
+            - {name: hf-cache, mountPath: /root/.cache/huggingface}
+      volumes:
+        - name: dshm
+          emptyDir: {medium: Memory, sizeLimit: 8Gi}
+        - name: hf-cache
+          emptyDir: {sizeLimit: 40Gi}  # use a PVC or an image volume to survive restarts

@@ -1,0 +1,94 @@
+# Day 111: Dynamic Resource Allocation (resource.k8s.io/v1, GA since Kubernetes 1.34) with the
+# NVIDIA DRA driver (kubernetes-sigs/dra-driver-nvidia-gpu), which publishes ResourceSlices with
+# typed attributes and installs the DeviceClasses gpu.nvidia.com and mig.nvidia.com.
+# 1) A claim template that asks for "one GPU with more than 40 GiB": a CEL selector, not a label.
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: big-gpu
+spec:
+  spec:
+    devices:
+      requests:
+        - name: gpu
+          exactly:
+            deviceClassName: gpu.nvidia.com
+            selectors:
+              - cel:
+                  expression: device.capacity['gpu.nvidia.com'].memory.isGreaterThan(quantity("40Gi"))
+---
+# 2) Two GPUs that must sit on the same PCIe root (tensor parallelism without crossing sockets).
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: two-gpus-same-pcie-root
+spec:
+  spec:
+    devices:
+      requests:
+        - name: gpus
+          exactly:
+            deviceClassName: gpu.nvidia.com
+            allocationMode: ExactCount
+            count: 2
+      constraints:
+        - requests: ["gpus"]
+          matchAttribute: resource.kubernetes.io/pcieRoot
+---
+# 3) A shared GPU, configured by the driver (MPS here; TimeSlicing is the other strategy).
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: mps-shared-gpu
+spec:
+  spec:
+    devices:
+      requests:
+        - name: gpu
+          exactly:
+            deviceClassName: gpu.nvidia.com
+      config:
+        - requests: ["gpu"]
+          opaque:
+            driver: gpu.nvidia.com
+            parameters:
+              apiVersion: resource.nvidia.com/v1beta1
+              kind: GpuConfig
+              sharing:
+                strategy: MPS
+                mpsConfig:
+                  defaultActiveThreadPercentage: 50
+                  defaultPinnedDeviceMemoryLimit: 10Gi
+---
+# 4) The pod: claims replace `limits: nvidia.com/gpu`.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: vllm-dra
+spec:
+  restartPolicy: Never
+  resourceClaims:
+    - name: gpu
+      resourceClaimTemplateName: big-gpu
+  tolerations:
+    - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+  containers:
+    - name: vllm
+      image: vllm/vllm-openai:v0.35.0
+      args: ["--model=meta-llama/Llama-3.1-8B-Instruct"]
+      resources:
+        claims:
+          - name: gpu
+---
+# 5) What the driver's Helm chart installs (shown for reading; you do not apply this yourself).
+#    extendedResourceName (GA in 1.37) lets unchanged `limits: nvidia.com/gpu: 1` pods be served
+#    through DRA: the scheduler generates the ResourceClaim for them.
+apiVersion: resource.k8s.io/v1
+kind: DeviceClass
+metadata:
+  name: gpu.nvidia.com
+spec:
+  selectors:
+    - cel:
+        expression: device.driver == 'gpu.nvidia.com' && device.attributes['gpu.nvidia.com'].type == 'gpu'
+  extendedResourceName: nvidia.com/gpu

@@ -1,0 +1,138 @@
+# Capstone release (Week 24). Push a tag like v1.0.0 to build, gate, sign, attest and publish.
+#
+#   train (Day 116-117 scripts) -> GGUF export + packaging gate (Day 118, RELEASE_ONLY=1)
+#   -> keyless OpenSSF model signature (Sigstore, this workflow's OIDC identity)
+#   -> model image on GHCR + SLSA build provenance + eval-report attestation
+#   -> signature and eval report attached to the image as OCI referrers -> GitHub release.
+#
+# The deploy workflow trusts a release only if its signature names THIS workflow file at the
+# tag being deployed; keep this file's path stable.
+name: capstone-release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: capstone-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  OUT_DIR: labs/week_24/output/capstone
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+  HF_HUB_DISABLE_PROGRESS_BARS: "1"
+  EVAL_PREDICATE_TYPE: https://github.com/raykao/ml-engineering-workshop/capstone/eval-report/v1
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write # create the GitHub release
+      packages: write # push the model image to GHCR
+      id-token: write # Sigstore keyless signing and attestations
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Cache Hugging Face and llama.cpp downloads
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/huggingface
+            ~/.cache/ml-workshop/llama.cpp
+          key: release-${{ hashFiles('labs/week_21/llamacpp.py', 'labs/week_24/day_117_finetune.py') }}
+
+      - name: Train and gate (Days 116-117)
+        run: |
+          uv run python labs/week_24/day_116_capstone_design.py
+          uv run python labs/week_24/day_117_finetune.py
+      - name: Export, quantize, packaging gate, release directory (Day 118)
+        env:
+          RELEASE_ONLY: "1"
+          RELEASE_VERSION: ${{ github.ref_name }}
+        run: uv run python labs/week_24/day_118_package.py
+
+      - name: Sign the release directory (keyless, Sigstore)
+        run: >-
+          uvx --from model-signing==1.1.1 --with certifi --with pyopenssl model_signing sign sigstore
+          "$OUT_DIR/release" --signature "$OUT_DIR/release.sig" --use_ambient_credentials
+
+      - name: Image name (GHCR needs lowercase)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}/triage-model" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push the model image
+        id: image
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ env.OUT_DIR }}/release
+          file: labs/week_24/deploy/Dockerfile.model
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.ref_name }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ github.ref_name }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: SLSA build provenance for the image (stored in GHCR and the attestations API)
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+      - name: Provenance for the release files
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ env.OUT_DIR }}/release/*
+      - name: Eval-report attestation (custom predicate) for the image
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          predicate-type: ${{ env.EVAL_PREDICATE_TYPE }}
+          predicate-path: ${{ env.OUT_DIR }}/release/eval_report.json
+          push-to-registry: true
+
+      - uses: oras-project/setup-oras@v2
+        with:
+          version: 1.5.0
+      - name: Attach the model signature to the image as an OCI referrer
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+          GH_ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | oras login ghcr.io -u "$GH_ACTOR" --password-stdin
+          cd "$OUT_DIR"
+          oras attach "$IMAGE@$DIGEST" \
+            --artifact-type application/vnd.dev.sigstore.bundle.v0.3+json \
+            release.sig:application/vnd.dev.sigstore.bundle.v0.3+json
+          oras discover "$IMAGE@$DIGEST" --format tree
+
+      - name: GitHub release with the files, signature and gate report
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          {
+            echo "Model image: \`$IMAGE@$DIGEST\`"
+            echo
+            cat "$OUT_DIR/gate_day117.md" "$OUT_DIR/gate_day118.md"
+          } > notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md \
+            "$OUT_DIR"/release/* "$OUT_DIR/release.sig"

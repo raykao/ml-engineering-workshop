@@ -1,0 +1,56 @@
+# Capstone recording and alerting rules (Prometheus rule-file format).
+# Test: promtool test rules labs/week_24/monitoring/rules_test.yml
+# llama-server exposes cumulative counters (llamacpp:*_total) on /metrics when started with
+# --metrics; vLLM exposes vllm:* histograms instead (see the Day 119 session for the mapping).
+groups:
+  - name: triage-server.recording
+    rules:
+      - record: triage:generated_tokens:rate5m
+        expr: sum(rate(llamacpp:tokens_predicted_total[5m]))
+      - record: triage:prompt_tokens:rate5m
+        expr: sum(rate(llamacpp:prompt_tokens_total[5m]))
+      # Mean time per output token (decode time / decoded tokens). With vLLM use the
+      # vllm:inter_token_latency_seconds histogram and histogram_quantile() instead.
+      - record: triage:time_per_output_token_seconds:mean5m
+        expr: >-
+          sum(rate(llamacpp:tokens_predicted_seconds_total[5m]))
+          / sum(rate(llamacpp:tokens_predicted_total[5m]))
+      - record: triage:prompt_seconds_per_token:mean5m
+        expr: >-
+          sum(rate(llamacpp:prompt_seconds_total[5m]))
+          / sum(rate(llamacpp:prompt_tokens_total[5m]))
+      - record: triage:requests_deferred:max
+        expr: max(llamacpp:requests_deferred)
+
+  - name: triage-server.alerts
+    rules:
+      - alert: TriageServerDown
+        expr: up{job="triage-server"} == 0
+        for: 2m
+        labels: {severity: page}
+        annotations:
+          summary: "triage-server pod {{ $labels.pod }} is not being scraped"
+      - alert: TriageQueueBacklog
+        expr: triage:requests_deferred:max > 4
+        for: 5m
+        labels: {severity: ticket}
+        annotations:
+          summary: "{{ $value }} requests waiting for a slot: scale out or add slots"
+      - alert: TriageSlowDecode
+        expr: triage:time_per_output_token_seconds:mean5m > 0.1
+        for: 10m
+        labels: {severity: ticket}
+        annotations:
+          summary: "mean time per output token {{ $value | humanizeDuration }} (SLO 100ms)"
+      # Pushed by the scheduled canary eval (post_deploy_gate.py --limit 20) via a Pushgateway.
+      - alert: TriageCanaryAccuracyLow
+        expr: triage_canary_accuracy < 0.85
+        labels: {severity: page}
+        annotations:
+          summary: "canary accuracy {{ $value }} < 0.85: roll back (kubectl rollout undo)"
+      - alert: TriageCanaryMissing
+        expr: absent(triage_canary_accuracy)
+        for: 2h
+        labels: {severity: ticket}
+        annotations:
+          summary: "no canary eval result for 2 hours"

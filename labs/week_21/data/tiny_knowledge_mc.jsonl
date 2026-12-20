@@ -1,0 +1,40 @@
+{"prompt": "The capital of France is", "choices": ["Paris", "Berlin", "Madrid", "Rome"], "answer": 0}
+{"prompt": "The capital of Japan is", "choices": ["Seoul", "Tokyo", "Beijing", "Bangkok"], "answer": 1}
+{"prompt": "The capital of Italy is", "choices": ["Milan", "Venice", "Rome", "Naples"], "answer": 2}
+{"prompt": "The capital of Germany is", "choices": ["Munich", "Hamburg", "Frankfurt", "Berlin"], "answer": 3}
+{"prompt": "The capital of Canada is", "choices": ["Ottawa", "Toronto", "Vancouver", "Montreal"], "answer": 0}
+{"prompt": "The capital of Spain is", "choices": ["Barcelona", "Madrid", "Seville", "Valencia"], "answer": 1}
+{"prompt": "The capital of the United Kingdom is", "choices": ["Manchester", "Edinburgh", "London", "Dublin"], "answer": 2}
+{"prompt": "The capital of Egypt is", "choices": ["Alexandria", "Luxor", "Giza", "Cairo"], "answer": 3}
+{"prompt": "The largest planet in the solar system is", "choices": ["Jupiter", "Mars", "Venus", "Mercury"], "answer": 0}
+{"prompt": "The planet closest to the Sun is", "choices": ["Earth", "Mercury", "Neptune", "Saturn"], "answer": 1}
+{"prompt": "Water freezes at a temperature of zero degrees", "choices": ["Fahrenheit", "Kelvin", "Celsius", "Rankine"], "answer": 2}
+{"prompt": "The chemical symbol for gold is", "choices": ["Ag", "Fe", "Pb", "Au"], "answer": 3}
+{"prompt": "A baby cat is called a", "choices": ["kitten", "puppy", "calf", "foal"], "answer": 0}
+{"prompt": "A baby dog is called a", "choices": ["kitten", "puppy", "lamb", "chick"], "answer": 1}
+{"prompt": "The opposite of hot is", "choices": ["warm", "big", "cold", "fast"], "answer": 2}
+{"prompt": "The opposite of up is", "choices": ["left", "over", "right", "down"], "answer": 3}
+{"prompt": "The opposite of day is", "choices": ["night", "week", "noon", "sun"], "answer": 0}
+{"prompt": "The opposite of open is", "choices": ["door", "closed", "wide", "empty"], "answer": 1}
+{"prompt": "There are seven days in a", "choices": ["month", "year", "week", "decade"], "answer": 2}
+{"prompt": "There are twelve months in a", "choices": ["week", "day", "decade", "year"], "answer": 3}
+{"prompt": "The sun rises in the", "choices": ["east", "west", "north", "south"], "answer": 0}
+{"prompt": "Bees make", "choices": ["milk", "honey", "silk", "wool"], "answer": 1}
+{"prompt": "Cows drink water and produce", "choices": ["eggs", "honey", "milk", "wool"], "answer": 2}
+{"prompt": "The color of a clear daytime sky is", "choices": ["green", "red", "yellow", "blue"], "answer": 3}
+{"prompt": "Grass is usually the color", "choices": ["green", "purple", "orange", "black"], "answer": 0}
+{"prompt": "Two plus two equals", "choices": ["three", "four", "five", "six"], "answer": 1}
+{"prompt": "Ten minus three equals", "choices": ["five", "six", "seven", "eight"], "answer": 2}
+{"prompt": "Three times three equals", "choices": ["six", "eight", "twelve", "nine"], "answer": 3}
+{"prompt": "Fish breathe using their", "choices": ["gills", "lungs", "fins", "scales"], "answer": 0}
+{"prompt": "Birds are covered in", "choices": ["scales", "feathers", "fur", "shells"], "answer": 1}
+{"prompt": "The author of Romeo and Juliet is William", "choices": ["Wordsworth", "Blake", "Shakespeare", "Golding"], "answer": 2}
+{"prompt": "The Mona Lisa was painted by Leonardo da", "choices": ["Silva", "Costa", "Rossi", "Vinci"], "answer": 3}
+{"prompt": "Ice is the solid form of", "choices": ["water", "air", "sand", "salt"], "answer": 0}
+{"prompt": "The tallest animal in the world is the", "choices": ["elephant", "giraffe", "horse", "camel"], "answer": 1}
+{"prompt": "To cut paper you use a pair of", "choices": ["shoes", "socks", "scissors", "gloves"], "answer": 2}
+{"prompt": "A triangle has three", "choices": ["circles", "colors", "wheels", "sides"], "answer": 3}
+{"prompt": "The Earth orbits the", "choices": ["Sun", "Moon", "Mars", "comet"], "answer": 0}
+{"prompt": "People read books in a", "choices": ["garage", "library", "kitchen", "stadium"], "answer": 1}
+{"prompt": "Doctors work in a", "choices": ["bakery", "farm", "hospital", "harbor"], "answer": 2}
+{"prompt": "The freezing point of water in Fahrenheit is thirty-two", "choices": ["meters", "liters", "grams", "degrees"], "answer": 3}

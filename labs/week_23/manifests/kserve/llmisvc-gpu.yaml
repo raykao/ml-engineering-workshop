@@ -1,0 +1,32 @@
+# Day 113: the GPU shape (adapted from KServe's v0.21.0 sample). Validated with a server-side dry
+# run against the CRD; not executed (no GPU). Swap the model for your own fine-tune.
+apiVersion: serving.kserve.io/v1alpha2
+kind: LLMInferenceService
+metadata:
+  name: llama-3-1-8b-instruct
+spec:
+  model:
+    uri: hf://meta-llama/Llama-3.1-8B-Instruct
+    name: meta-llama/Llama-3.1-8B-Instruct
+    lora:
+      maxAdapters: 4   # multi-LoRA serving (Day 107): adapters share the base weights
+      maxRank: 16
+  replicas: 2
+  router:
+    scheduler: {}
+    route: {}
+    gateway: {}
+  template:
+    tolerations:
+      - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}  # AKS/GKE GPU pool taint
+    containers:
+      - name: main
+        resources:
+          requests: {cpu: "4", memory: 32Gi, nvidia.com/gpu: "1"}
+          limits: {cpu: "8", memory: 48Gi, nvidia.com/gpu: "1"}
+        livenessProbe:
+          httpGet: {path: /health, port: 8000, scheme: HTTPS}
+          initialDelaySeconds: 120
+          periodSeconds: 30
+          timeoutSeconds: 30
+          failureThreshold: 5

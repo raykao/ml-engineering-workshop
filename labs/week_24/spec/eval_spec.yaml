@@ -1,0 +1,46 @@
+# Capstone eval spec: written on Day 116, BEFORE any training. Changing a threshold later is
+# allowed, but only in a reviewed pull request that says why (this file is code).
+#
+# Product: an issue-triage assistant that labels new GitHub issues as bug / feature /
+# question / docs, so the right team sees them first. A wrong label costs a human about a
+# minute to fix; a missing label costs nothing (the issue stays in the untriaged queue).
+product: issue-triage-assistant
+version: 1
+
+datasets:
+  train: generated (labs/week_24/issues_data.py), decontaminated against both test sets
+  test_a: labs/week_21/data/issue_triage_eval.jsonl   # 40 hand-written, easy wording
+  test_b: labs/week_24/data/issue_triage_test_b.jsonl # 40 hand-written, harder wording
+  # Gate metrics are computed on test_a + test_b together (80 items). With 80 items a 95%
+  # confidence interval on accuracy is roughly +/- 7 points: grow the test set before
+  # trusting differences smaller than that.
+
+# Offline quality: the model must do the job (absolute thresholds, on test_a + test_b).
+quality:
+  accuracy: {min: 0.85}           # the keyword baseline scores ~0.82; we must beat it clearly
+  macro_f1: {min: 0.85}
+  min_class_recall: {min: 0.70}   # no label may be quietly sacrificed
+  format_compliance: {min: 0.95}  # free generation must return exactly one valid label
+
+# Capability regression vs the base model we started from (catastrophic-forgetting guard).
+regression:
+  wikitext_ppl_ratio: {max: 1.25}  # tuned PPL / base PPL on a WikiText-2 slice
+  mc_accuracy_drop: {max: 0.05}    # base MC accuracy - tuned MC accuracy
+
+# Non-inferiority vs the model currently in production (labs/week_04/gate.py rules).
+non_inferiority:
+  accuracy: {direction: higher, tolerance: 0.025}
+  macro_f1: {direction: higher, tolerance: 0.025}
+
+# Packaging: the shipped (quantized) file must be small and must still do the job.
+packaging:
+  max_file_mib: 150
+  max_accuracy_drop_vs_hf: 0.025  # quantized GGUF vs the merged Hugging Face model
+
+# Serving: checked after every deploy against the live endpoint (CPU stand-in numbers; a GPU
+# deployment would set tighter latency targets).
+serving:
+  accuracy: {min: 0.85}
+  format_compliance: {min: 0.95}
+  p95_latency_ms: {max: 1500}     # one label = prefill + ~2 tokens, so this is ~TTFT
+  error_rate: {max: 0.0}

@@ -1,0 +1,125 @@
+# Capstone CI (Week 24). Copy to .github/workflows/ in your capstone repo and adjust paths.
+#
+# On every pull request: lint -> unit tests + alert-rule tests -> build data and baselines ->
+# fine-tune -> spec gate (quality + regression + non-inferiority) -> sticky PR comment.
+# The gate is the same code you ran locally (labs/week_24/day_117_finetune.py asserts it).
+name: capstone-ci
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "labs/week_24/**"
+      - "labs/week_21/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/capstone-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: capstone-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  OUT_DIR: labs/week_24/output/capstone
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+  HF_HUB_DISABLE_PROGRESS_BARS: "1"
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check labs/week_24 && uv run ruff format --check labs/week_24
+      - name: Unit tests (metrics, data, gate, release, post-deploy gate)
+        run: uv run pytest -q labs/week_24
+      - name: Alert and recording rule tests (promtool)
+        run: >-
+          docker run --rm -v "$PWD/labs/week_24/monitoring:/w:ro" -w /w
+          --entrypoint promtool prom/prometheus:v3.17.0 test rules rules_test.yml
+
+  train-and-gate:
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Cache Hugging Face downloads (base model, WikiText-2)
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface
+          key: hf-${{ hashFiles('labs/week_24/day_117_finetune.py', 'labs/week_21/llm_evals.py') }}
+      - name: Data, baselines and spec snapshot (Day 116)
+        run: uv run python labs/week_24/day_116_capstone_design.py
+      - name: Fine-tune, evaluate, gate (Day 117; exits non-zero if the gate fails)
+        run: uv run python labs/week_24/day_117_finetune.py
+      - name: Job summary
+        if: always()
+        run: |
+          if [ -f "$OUT_DIR/gate_day117.md" ]; then
+            cat "$OUT_DIR/gate_day117.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload gate report and metrics (not the model)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: capstone-gate
+          path: |
+            ${{ env.OUT_DIR }}/gate_day117.md
+            ${{ env.OUT_DIR }}/candidate_hf.json
+            ${{ env.OUT_DIR }}/baselines.json
+          retention-days: 14
+          if-no-files-found: warn
+
+  comment:
+    needs: train-and-gate
+    if: >-
+      always() && github.event_name == 'pull_request' &&
+      needs.train-and-gate.result != 'skipped' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: capstone-gate
+          path: report
+      - name: Post or update the gate comment
+        uses: actions/github-script@v9
+        env:
+          GATE_RESULT: ${{ needs.train-and-gate.result }}
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- capstone-eval-gate -->';
+            let table = `_No gate report; the job ended with **${process.env.GATE_RESULT}** before the gate ran._`;
+            if (fs.existsSync('report/gate_day117.md')) table = fs.readFileSync('report/gate_day117.md', 'utf8');
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = `${marker}\n${table}\n[Workflow run](${runUrl}) · commit ${context.sha.slice(0, 7)}`;
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find(c => c.user?.type === 'Bot' && c.body?.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
