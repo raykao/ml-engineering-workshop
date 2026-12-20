@@ -1,0 +1,18 @@
+# Day 111: a MIG slice with the "mixed" strategy: each profile is its own resource name.
+# (With the "single" strategy every slice on the node is the same size and is still called
+# nvidia.com/gpu.) 1g.10gb = 1/7 of the SMs and 10 GB on an A100 80GB or H100 80GB; on AKS:
+#   az aks nodepool add ... --node-vm-size Standard_NC24ads_A100_v4 --gpu-instance-profile MIG1g
+apiVersion: v1
+kind: Pod
+metadata:
+  name: small-model-on-a-mig-slice
+spec:
+  restartPolicy: Never
+  tolerations:
+    - {key: sku, operator: Equal, value: gpu, effect: NoSchedule}
+  containers:
+    - name: server
+      image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13499
+      args: ["-m", "/models/smollm2-135m-instruct-Q4_K_M.gguf", "--host", "0.0.0.0", "-ngl", "99"]
+      resources:
+        limits: {nvidia.com/mig-1g.10gb: "1"}

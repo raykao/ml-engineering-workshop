@@ -1,0 +1,55 @@
+# Day 113: Gateway API Inference Extension wiring (validated with a server-side dry run; there is
+# no Gateway controller or Endpoint Picker running in the kind cluster).
+#   client -> Gateway -> HTTPRoute -> InferencePool -> (ask the EPP over ext-proc) -> pod
+# gatewayClassName must name an implementation that supports InferencePool v1 (Istio,
+# Agentgateway, NGINX Gateway Fabric, Higress, ACK, GKE). The EPP is the llm-d Router's
+# Endpoint Picker, e.g. installed by the llm-d-router-gateway Helm chart (oci://ghcr.io/llm-d/charts).
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: inference-gateway
+spec:
+  gatewayClassName: istio
+  listeners:
+    - {name: http, protocol: HTTP, port: 80}
+---
+apiVersion: inference.networking.k8s.io/v1
+kind: InferencePool
+metadata:
+  name: llama-server
+spec:
+  selector:
+    matchLabels: {app: llama-server}  # the model-server pods (same labels as the Deployment)
+  targetPorts:
+    - number: 8080
+  endpointPickerRef:
+    name: llama-server-epp  # Service in front of the EPP
+    port: {number: 9002}    # the EPP's ext-proc gRPC port
+    failureMode: FailClose  # default: if the EPP is down, fail rather than route blindly
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: llm
+spec:
+  parentRefs:
+    - name: inference-gateway
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /v1}
+      backendRefs:
+        - group: inference.networking.k8s.io
+          kind: InferencePool  # instead of a Service
+          name: llama-server
+      timeouts:
+        request: 300s  # long generations outlive the usual 15 s defaults
+---
+# Interactive traffic beats batch traffic when the pool is saturated (llm-d Router flow control).
+apiVersion: llm-d.ai/v1
+kind: InferenceObjective
+metadata:
+  name: interactive
+spec:
+  priority: 10
+  poolRefs:
+    - name: llama-server

@@ -1,0 +1,39 @@
+# Day 113: the same model as a KServe LLMInferenceService (v0.21.0, serving.kserve.io/v1alpha2),
+# CPU-only so it could run on a laptop cluster with KServe's llmisvc controller installed. The
+# controller turns this into a vLLM Deployment, a Service, an InferencePool + EPP, an HTTPRoute
+# on the referenced Gateway, and (with scaling.keda) a KEDA ScaledObject.
+# Validated here with a server-side dry run against the real CRD; not executed.
+apiVersion: serving.kserve.io/v1alpha2
+kind: LLMInferenceService
+metadata:
+  name: smollm2-135m-instruct
+spec:
+  model:
+    uri: hf://HuggingFaceTB/SmolLM2-135M-Instruct  # your Month 5 merge: oci://, hf:// or s3://
+    name: smollm2-135m-instruct
+  # no `replicas:` here: the CRD's CEL rule makes replicas and scaling mutually exclusive
+  router:
+    scheduler: {}  # managed InferencePool + EPP
+    route: {}      # managed HTTPRoute
+    gateway: {}    # the default Gateway from KServe's config
+  scaling:
+    minReplicas: 1
+    maxReplicas: 3
+    keda:
+      pollingInterval: 10
+      cooldownPeriod: 120
+      triggers:
+        - type: prometheus
+          metadata:
+            serverAddress: http://prometheus.monitoring.svc:9090
+            query: sum(vllm:num_requests_waiting{namespace="default",model_name="smollm2-135m-instruct"})
+            threshold: "4"
+  template:
+    containers:
+      - name: main
+        image: docker.io/vllm/vllm-openai-cpu:v0.35.0-x86_64
+        env:
+          - {name: VLLM_CPU_KVCACHE_SPACE, value: "1"}  # GiB of KV cache on CPU
+        resources:
+          requests: {cpu: "2", memory: 4Gi}
+          limits: {cpu: "4", memory: 8Gi}

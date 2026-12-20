@@ -1,0 +1,29 @@
+# Day 113: in-cluster load through the Service (so it spreads across replicas as they appear).
+# Six workers, each sending chat completions back to back for DURATION seconds.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: loadgen
+spec:
+  parallelism: 6
+  completions: 6
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: load
+          image: busybox:1.37
+          env:
+            - {name: DURATION, value: "120"}
+          command:
+            - sh
+            - -c
+            - |
+              end=$(( $(date +%s) + DURATION )); n=0
+              while [ "$(date +%s)" -lt "$end" ]; do
+                wget -q -O /dev/null -T 120 --header 'Content-Type: application/json' \
+                  --post-data '{"model":"smollm2-135m-instruct","max_tokens":96,"messages":[{"role":"user","content":"Write a short paragraph about Kubernetes."}]}' \
+                  http://llama-server:8080/v1/chat/completions && n=$((n+1))
+              done
+              echo "worker done: $n requests"

@@ -1,0 +1,75 @@
+# Day 113: a CPU stand-in for an LLM serving Deployment. llama-server (llama.cpp) serves the
+# Week 21 Q4_K_M GGUF, mounted read-only from an OCI image volume (Kubernetes 1.36+ GA).
+# Swap the container for vLLM/SGLang and add `nvidia.com/gpu: 1` and you have the GPU shape.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llama-server
+  labels: {app: llama-server}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: llama-server}
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}  # never drop capacity during a rollout
+  template:
+    metadata:
+      labels: {app: llama-server}
+    spec:
+      terminationGracePeriodSeconds: 60  # let in-flight generations finish
+      containers:
+        - name: server
+          image: ghcr.io/ggml-org/llama.cpp:server-b13499
+          args:
+            - -m
+            - /models/smollm2-135m-instruct-Q4_K_M.gguf
+            - --alias
+            - smollm2-135m-instruct
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8080"
+            - --metrics        # Prometheus text format on /metrics
+            - --parallel
+            - "1"              # one slot: a second concurrent request waits (deferred)
+            - --ctx-size
+            - "2048"
+            - --threads
+            - "2"
+          ports:
+            - {name: http, containerPort: 8080}
+          resources:
+            requests: {cpu: "1", memory: 512Mi}
+            limits: {cpu: "2", memory: 1Gi}
+          startupProbe:  # model load; on a GPU with a 70B model, minutes
+            httpGet: {path: /health, port: http}
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:  # /health returns 503 while loading
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          volumeMounts:
+            - name: model
+              mountPath: /models
+              subPath: models  # the image keeps its files under /models (modelcar layout)
+              readOnly: true
+      volumes:
+        - name: model
+          image:
+            reference: localhost:18650/models/smollm2-135m-instruct:q4_k_m-image
+            pullPolicy: IfNotPresent
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llama-server
+  labels: {app: llama-server}
+spec:
+  selector: {app: llama-server}
+  ports:
+    - {name: http, port: 8080, targetPort: http}

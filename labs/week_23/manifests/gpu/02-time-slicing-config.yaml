@@ -1,0 +1,22 @@
+# Day 111: GPU Operator time-slicing. Each physical GPU is advertised as 4 nvidia.com/gpu.
+# No memory or fault isolation: one pod can OOM the others. Fine for dev, notebooks, tiny models.
+# Activate with:
+#   kubectl patch clusterpolicies.nvidia.com/cluster-policy -n gpu-operator --type merge \
+#     -p '{"spec":{"devicePlugin":{"config":{"name":"time-slicing-config-all","default":"any"}}}}'
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: time-slicing-config-all
+  namespace: gpu-operator
+data:
+  any: |-
+    version: v1
+    flags:
+      migStrategy: none
+    sharing:
+      timeSlicing:
+        renameByDefault: false
+        failRequestsGreaterThanOne: false
+        resources:
+          - name: nvidia.com/gpu
+            replicas: 4

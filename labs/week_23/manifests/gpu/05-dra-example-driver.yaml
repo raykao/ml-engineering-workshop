@@ -1,0 +1,97 @@
+# Day 111 (executed on kind): DRA with kubernetes-sigs/dra-example-driver, which publishes fake
+# GPUs (driver gpu.example.com: 80Gi "memory", 100 "compute", pcieRoot) so you can watch the
+# scheduler allocate devices without owning one. Installed by day_111_gpu_k8s.py with
+#   helm upgrade -i -n dra-example-driver --create-namespace dra-example-driver \
+#     oci://registry.k8s.io/dra-example-driver/charts/dra-example-driver --version 0.5.0 \
+#     --set kubeletPlugin.numDevices=4 --set deviceClass.extendedResourceName=example.com/gpu \
+#     --set gpuPublishPCIeRoot=true
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: gpu-over-40gi
+spec:
+  spec:
+    devices:
+      requests:
+        - name: gpu
+          exactly:
+            deviceClassName: gpu.example.com
+            selectors:
+              - cel:
+                  expression: device.capacity['gpu.example.com'].memory.isGreaterThan(quantity("40Gi"))
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: two-gpus-same-pcie-root
+spec:
+  spec:
+    devices:
+      requests:
+        - name: gpus
+          exactly:
+            deviceClassName: gpu.example.com
+            allocationMode: ExactCount
+            count: 2
+      constraints:
+        - requests: ["gpus"]
+          matchAttribute: resource.kubernetes.io/pcieRoot
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: one-gpu-by-claim
+spec:
+  restartPolicy: Never
+  resourceClaims:
+    - {name: gpu, resourceClaimTemplateName: gpu-over-40gi}
+  containers:
+    - name: ctr
+      image: busybox:1.37
+      command: ["sh", "-c", "env | grep -i gpu | sort; sleep 3600"]
+      resources:
+        claims: [{name: gpu}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: two-gpus-tensor-parallel
+spec:
+  restartPolicy: Never
+  resourceClaims:
+    - {name: gpus, resourceClaimTemplateName: two-gpus-same-pcie-root}
+  containers:
+    - name: ctr
+      image: busybox:1.37
+      command: ["sh", "-c", "env | grep -i gpu | sort; sleep 3600"]
+      resources:
+        claims: [{name: gpus}]
+---
+# No resourceClaims at all: the DeviceClass's extendedResourceName (GA in 1.37) bridges the old
+# `limits:` syntax to DRA, and the scheduler creates the ResourceClaim for the pod.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: one-gpu-by-extended-resource
+spec:
+  restartPolicy: Never
+  containers:
+    - name: ctr
+      image: busybox:1.37
+      command: ["sh", "-c", "env | grep -i gpu | sort; sleep 3600"]
+      resources:
+        limits: {example.com/gpu: "1"}
+---
+# Four devices, four already taken: this one stays Pending.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: one-too-many
+spec:
+  restartPolicy: Never
+  containers:
+    - name: ctr
+      image: busybox:1.37
+      command: ["sh", "-c", "sleep 3600"]
+      resources:
+        limits: {example.com/gpu: "1"}

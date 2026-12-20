@@ -1,0 +1,35 @@
+# Day 113: scale llama-server on queue depth, not CPU. KEDA's metrics-api scaler scrapes every
+# pod behind the Service (aggregateFromKubeServiceEndpoints), sums the Prometheus gauge
+# llamacpp:requests_deferred (requests waiting for a free slot), and drives an HPA it creates
+# (keda-hpa-llama-server) with an AverageValue target: desired = ceil(sum / targetValue).
+# With vLLM use vllm:num_requests_waiting (queue) or vllm:kv_cache_usage_perc (memory).
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: llama-server
+spec:
+  scaleTargetRef:
+    name: llama-server
+  minReplicaCount: 1
+  maxReplicaCount: 3
+  pollingInterval: 5
+  cooldownPeriod: 60
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          policies: [{type: Pods, value: 2, periodSeconds: 15}]
+        scaleDown:
+          stabilizationWindowSeconds: 30
+          policies: [{type: Pods, value: 1, periodSeconds: 30}]
+  triggers:
+    - type: metrics-api
+      metadata:
+        url: http://llama-server.default.svc.cluster.local:8080/metrics
+        format: prometheus
+        valueLocation: llamacpp:requests_deferred
+        targetValue: "1"
+        activationTargetValue: "0"
+        aggregateFromKubeServiceEndpoints: "true"
+        aggregationType: sum
