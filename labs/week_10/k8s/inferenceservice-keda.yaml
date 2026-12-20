@@ -1,0 +1,36 @@
+# Same service scaled by KEDA on a Prometheus query instead of CPU (Standard mode only).
+# Requires KEDA and a Prometheus that scrapes the pods' /metrics. Not applied in the reference run;
+# it is checked with a server-side dry run against the KServe CRD.
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: failure-predictor-keda
+  namespace: ml-serving
+  annotations:
+    serving.kserve.io/deploymentMode: Standard
+    serving.kserve.io/autoscalerClass: keda
+    serving.kserve.io/enable-prometheus-scraping: "true"
+    prometheus.io/scrape: "true"
+    prometheus.io/path: /metrics
+    prometheus.io/port: "8080"
+spec:
+  predictor:
+    minReplicas: 1
+    maxReplicas: 8
+    autoScaling:
+      metrics:
+        - type: External
+          external:
+            metric:
+              backend: prometheus
+              serverAddress: http://prometheus.monitoring.svc:9090
+              query: sum(rate(http_requests_total{route="/v1/predict"}[1m]))
+            target:
+              type: Value
+              value: "50" # req/s threshold that triggers scaling out; tune it from your load test
+    containers:
+      - name: kserve-container
+        image: mlw-m03-failure-predictor:0.3.0
+        resources:
+          requests: {cpu: 250m, memory: 256Mi}
+          limits: {cpu: "1", memory: 512Mi}

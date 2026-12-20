@@ -1,0 +1,27 @@
+# Knative ("serverless") mode: scale to zero, concurrency-based autoscaling, and a canary.
+# Needs the Knative-mode install (Istio + Knative Serving). Not applied in the reference run;
+# it is checked with a server-side dry run against the KServe CRD.
+#
+# Rollout: edit the container image (a new revision) and set canaryTrafficPercent. KServe keeps
+# the last fully rolled-out revision at the remaining share. Remove the field (or set it to 100)
+# to promote; roll back by setting it to 0.
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: failure-predictor-knative
+  namespace: ml-serving
+  annotations:
+    serving.kserve.io/deploymentMode: Knative
+spec:
+  predictor:
+    minReplicas: 0 # scale to zero when idle (the first request pays a cold start)
+    maxReplicas: 10
+    scaleMetric: concurrency
+    scaleTarget: 8 # in-flight requests per replica; a soft target
+    canaryTrafficPercent: 10
+    containers:
+      - name: kserve-container
+        image: mlw-m03-failure-predictor:0.4.0 # the new revision
+        resources:
+          requests: {cpu: 250m, memory: 256Mi}
+          limits: {cpu: "1", memory: 512Mi}

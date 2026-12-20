@@ -1,0 +1,28 @@
+# GPU scheduling for an ONNX Runtime CUDA/TensorRT image. The cluster needs the NVIDIA device
+# plugin (usually via the GPU Operator); nodes then advertise `nvidia.com/gpu` as an extended
+# resource. Not scheduled in the reference run (no GPU): checked with a server-side dry run only.
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: failure-predictor-gpu
+  namespace: ml-serving
+  annotations:
+    serving.kserve.io/deploymentMode: Standard
+spec:
+  predictor:
+    minReplicas: 1
+    maxReplicas: 2
+    nodeSelector:
+      nvidia.com/gpu.product: NVIDIA-L4 # label published by GPU feature discovery
+    tolerations:
+      - key: nvidia.com/gpu # the taint most managed GPU node pools carry
+        operator: Exists
+        effect: NoSchedule
+    containers:
+      - name: kserve-container
+        image: mlw-m03-failure-predictor-gpu:0.3.0
+        resources:
+          requests: {cpu: "1", memory: 2Gi}
+          limits:
+            memory: 4Gi
+            nvidia.com/gpu: "1" # extended resources: whole units only; requests must equal limits

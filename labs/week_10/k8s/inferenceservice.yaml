@@ -1,0 +1,49 @@
+# KServe "Standard" mode (plain Deployment + Service + HPA) with a custom predictor container.
+# KServe v0.21. Applied for real on kind cluster ml-m03 by day_049_kserve_on_kind.py.
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: failure-predictor
+  namespace: ml-serving
+  annotations:
+    serving.kserve.io/deploymentMode: Standard
+    serving.kserve.io/autoscalerClass: hpa
+spec:
+  predictor:
+    minReplicas: 1
+    maxReplicas: 4
+    scaleMetric: cpu
+    scaleTarget: 60 # average CPU utilisation, as a percentage of the *request*
+    containers:
+      - name: kserve-container
+        image: mlw-m03-failure-predictor:0.3.0
+        imagePullPolicy: IfNotPresent # the image is side-loaded with `kind load docker-image`
+        ports:
+          - containerPort: 8080
+            protocol: TCP
+        env:
+          - name: PREDICTION_LOG_SAMPLE_RATE
+            value: "0.1"
+        resources:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            cpu: "1"
+            memory: 512Mi
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: 8080
+          periodSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: 8080
+          periodSeconds: 10
+        securityContext:
+          runAsNonRoot: true
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
