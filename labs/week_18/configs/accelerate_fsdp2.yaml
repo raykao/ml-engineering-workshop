@@ -1,0 +1,19 @@
+# accelerate launch --config_file labs/week_18/configs/accelerate_fsdp2.yaml train.py
+# One node, 4 GPUs, FSDP2 full sharding (ZeRO-3 equivalent), bf16 mixed precision.
+compute_environment: LOCAL_MACHINE
+distributed_type: FSDP
+mixed_precision: bf16
+num_machines: 1
+num_processes: 4
+machine_rank: 0
+rdzv_backend: static
+same_network: true
+use_cpu: false
+fsdp_config:
+  fsdp_version: 2
+  fsdp_auto_wrap_policy: TRANSFORMER_BASED_WRAP   # one FSDP unit per decoder layer
+  fsdp_reshard_after_forward: true                # true = FULL_SHARD (ZeRO-3), false = ZeRO-2-like
+  fsdp_activation_checkpointing: true             # use this, not the Trainer flag, under FSDP
+  fsdp_cpu_ram_efficient_loading: true            # rank 0 loads weights, then broadcasts
+  fsdp_offload_params: false
+  fsdp_state_dict_type: SHARDED_STATE_DICT

@@ -1,6 +1,6 @@
 # Day 85 — Tracking fine-tunes in MLflow + week review
 
-> **Month 5 · Week 17 · Session 85 of 120** · ~2 hours
+> **Month 5 · Week 17 · Session 85 of 120** · ~2 hours · **Friday: week review**
 > **Prerequisites:** Days 81–84 (the triage dataset, synthetic data, LoRA, and the `triage-v1` adapter with its metrics file); Days 16–17 (MLflow tracking, models and the registry)
 > **You will leave with:** every Week 17 fine-tune recorded in MLflow (config, data fingerprints, loss curve, before/after metrics and the adapter), a PEFT model logged with MLflow's transformers flavour and reloaded bit-for-bit, and a Week 17 self-assessment
 
