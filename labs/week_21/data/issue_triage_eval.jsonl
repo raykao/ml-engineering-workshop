@@ -1,0 +1,40 @@
+{"id": 1, "title": "App crashes when uploading a file larger than 2 GB", "body": "Uploading a 2.5 GB artifact throws a NullPointerException and the whole service restarts. Stack trace attached.", "label": "bug"}
+{"id": 2, "title": "Add dark mode to the settings page", "body": "It would be great to have a dark theme option. Many users work at night.", "label": "feature"}
+{"id": 3, "title": "How do I configure a proxy for the CLI?", "body": "Our corporate network needs an HTTP proxy. Which environment variable does the CLI read?", "label": "question"}
+{"id": 4, "title": "README install command is out of date", "body": "The README still says pip install foo==1.0 but the package was renamed. Please update the docs.", "label": "docs"}
+{"id": 5, "title": "Login button does nothing on Safari", "body": "Clicking Login on Safari 18 has no effect. Console shows TypeError: undefined is not a function. Works in Chrome.", "label": "bug"}
+{"id": 6, "title": "Support exporting reports as CSV", "body": "Please add a CSV export option next to the PDF export so we can load reports into spreadsheets.", "label": "feature"}
+{"id": 7, "title": "Is there a way to run the tests in parallel?", "body": "The test suite takes 20 minutes. Is parallel execution supported, and how do I enable it?", "label": "question"}
+{"id": 8, "title": "Typo in the API reference for create_user", "body": "The docs page for create_user says 'pasword' instead of 'password' in the parameter table.", "label": "docs"}
+{"id": 9, "title": "Memory leak in the websocket handler", "body": "Memory grows by about 50 MB per hour and the pod gets OOMKilled after a day. Heap dump shows unreleased connection objects.", "label": "bug"}
+{"id": 10, "title": "Allow custom webhooks per repository", "body": "We would like to configure a different webhook URL for each repository instead of one global URL.", "label": "feature"}
+{"id": 11, "title": "What is the difference between the free and pro plans?", "body": "I could not find a comparison. Which limits apply to the free plan?", "label": "question"}
+{"id": 12, "title": "Add a tutorial for deploying on Kubernetes", "body": "The documentation has no guide for Kubernetes. A step-by-step tutorial page would help new users.", "label": "docs"}
+{"id": 13, "title": "Wrong total shown in the invoice summary", "body": "The invoice total is off by the tax amount. Expected 110.00, got 100.00. Reproducible every time.", "label": "bug"}
+{"id": 14, "title": "Feature request: keyboard shortcuts for navigation", "body": "Power users would love shortcuts such as g then i to jump to issues.", "label": "feature"}
+{"id": 15, "title": "Why does the build take so long on Windows runners?", "body": "Our Windows builds take three times longer than Linux. Is this expected? Any tips?", "label": "question"}
+{"id": 16, "title": "Broken link in the contributing guide", "body": "CONTRIBUTING.md links to a page that returns 404. The documentation link needs fixing.", "label": "docs"}
+{"id": 17, "title": "Segfault when calling parse() with an empty string", "body": "Calling parse('') crashes the process with a segmentation fault instead of raising an error.", "label": "bug"}
+{"id": 18, "title": "Add support for ARM64 container images", "body": "Please publish linux/arm64 images so we can run on Graviton and Apple Silicon.", "label": "feature"}
+{"id": 19, "title": "How can I rotate the API token without downtime?", "body": "What is the recommended process to rotate tokens for a running service?", "label": "question"}
+{"id": 20, "title": "Document the retry configuration options", "body": "The retry settings exist in the code but are not described anywhere in the docs. Please document them.", "label": "docs"}
+{"id": 21, "title": "Pagination returns duplicate items", "body": "Requesting page 2 returns some of the same items as page 1. This is a regression since v3.2.", "label": "bug"}
+{"id": 22, "title": "Introduce a plugin system", "body": "A plugin API would let the community add integrations without changing the core.", "label": "feature"}
+{"id": 23, "title": "Can I use this library with Python 3.13?", "body": "The classifiers only list 3.12. Is 3.13 supported?", "label": "question"}
+{"id": 24, "title": "Changelog missing entries for version 4.0", "body": "The CHANGELOG file stops at 3.9. Please add the release notes for 4.0 to the documentation.", "label": "docs"}
+{"id": 25, "title": "Timeout error when the database is under load", "body": "Requests fail with 'context deadline exceeded' whenever the database CPU is above 80 percent. Error logs attached.", "label": "bug"}
+{"id": 26, "title": "Add SSO login with SAML", "body": "Our company requires SAML single sign-on. Please add it as a login option.", "label": "feature"}
+{"id": 27, "title": "Where are the logs stored by default?", "body": "I need to find the log files on Linux. Which directory does the agent write to?", "label": "question"}
+{"id": 28, "title": "Code samples in the quickstart do not compile", "body": "The quickstart page uses an old import path, so the sample code fails. The docs should use the new module name.", "label": "docs"}
+{"id": 29, "title": "Dates are off by one day in the calendar view", "body": "Events created at 11pm show up on the next day. Looks like a timezone conversion error.", "label": "bug"}
+{"id": 30, "title": "Please add bulk delete for old artifacts", "body": "Deleting artifacts one by one is slow. A bulk delete action would save us hours.", "label": "feature"}
+{"id": 31, "title": "Does the scheduler support cron expressions?", "body": "I want to run a job every weekday at 6am. Can I use a cron expression for that?", "label": "question"}
+{"id": 32, "title": "Explain the permission model in the docs", "body": "The docs never explain the difference between maintainer and admin roles. Please add a section.", "label": "docs"}
+{"id": 33, "title": "Exception when the config file has a trailing comma", "body": "A trailing comma in config.json makes startup fail with an unhelpful JSONDecodeError and the service exits.", "label": "bug"}
+{"id": 34, "title": "Add a Prometheus metrics endpoint", "body": "Exposing /metrics in Prometheus format would make monitoring much easier. Please add this capability.", "label": "feature"}
+{"id": 35, "title": "What license is the project released under?", "body": "I cannot find the license terms. Can we use it commercially?", "label": "question"}
+{"id": 36, "title": "Update screenshots in the user guide", "body": "The user guide still shows the old UI. The screenshots in the documentation should be refreshed.", "label": "docs"}
+{"id": 37, "title": "CLI exits with code 0 even when the upload fails", "body": "When the upload fails the CLI prints an error but still exits 0, so our CI pipeline passes incorrectly.", "label": "bug"}
+{"id": 38, "title": "Support for multiple languages in the UI", "body": "We would like the interface translated into French and German. Please add internationalization.", "label": "feature"}
+{"id": 39, "title": "How do I migrate from version 2 to version 3?", "body": "Is there an upgrade path? What breaking changes should I expect?", "label": "question"}
+{"id": 40, "title": "Fix the formatting of the FAQ page", "body": "The FAQ page in the docs has broken Markdown tables and the headings render as plain text.", "label": "docs"}
