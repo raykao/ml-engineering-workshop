@@ -1,0 +1,100 @@
+# Day 94 reference workflow: run the Week 19 evals in GitHub Actions.
+# Copy to .github/workflows/evals.yml in your ml-lab repo.
+#
+# - `checks` runs on every pull request that touches the labs: unit tests for the scorers and
+#   statistics, `lm-eval validate` for the custom harness tasks, and an Inspect smoke test
+#   against Inspect's mock model (no model download, so it costs seconds, not minutes).
+# - `triage-eval` runs the real eval on demand, against an adapter merged and published as a
+#   release asset (merged-triage-v1.tar.gz), and uploads the Inspect logs as an artifact.
+#   Week 20 turns this into a release gate with paired statistics.
+name: evals
+
+on:
+  pull_request:
+    paths:
+      - "labs/week_17/**"
+      - "labs/week_19/**"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Evaluate only the first N issues (0 = all 149)"
+        required: false
+        default: 0
+        type: number
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MLFLOW_DISABLE_AGENT_HINT: "1"
+  HF_HUB_DISABLE_TELEMETRY: "1"
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Unit tests (scorers, agreement statistics, PII scanner)
+        run: uv run pytest -q labs/week_19
+
+      - name: Export the eval split
+        run: uv run python -m labs.week_19.inspect_triage
+
+      - name: Validate lm-eval task configs
+        run: uv run lm-eval validate --tasks issue_triage_mc,issue_triage_gen --include_path labs/week_19/lm_eval_tasks
+
+      - name: Inspect smoke test (mock model)
+        run: |
+          uv run inspect eval labs/week_19/inspect_triage.py --model mockllm/model --limit 5 \
+            --log-dir labs/week_19/output/inspect
+
+  triage-eval:
+    if: github.event_name == 'workflow_dispatch'
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Download the merged adapter
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --pattern merged-triage-v1.tar.gz --output merged.tar.gz
+          mkdir -p labs/week_19/output/merged-triage-v1
+          tar -xzf merged.tar.gz -C labs/week_19/output/merged-triage-v1
+
+      - name: Run the triage eval with Inspect
+        env:
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          args=()
+          if [ "$LIMIT" -gt 0 ]; then args+=(--limit "$LIMIT"); fi
+          uv run inspect eval labs/week_19/inspect_triage.py \
+            --model hf/triage-v1-merged \
+            -M model_path=labs/week_19/output/merged-triage-v1 -M do_sample=false \
+            --log-dir labs/week_19/output/inspect "${args[@]}"
+
+      - name: Upload eval logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: inspect-logs
+          path: labs/week_19/output/inspect/
+          retention-days: 30

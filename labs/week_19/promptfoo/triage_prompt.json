@@ -1,0 +1,4 @@
+[
+  {"role": "system", "content": "Triage this GitHub issue. Reply with one label: bug, feature, docs, question."},
+  {"role": "user", "content": "Title: {{title}}\n\n{{body}}"}
+]

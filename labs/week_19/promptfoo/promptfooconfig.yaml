@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+# Day 94: the triage eval as a promptfoo suite. NOT executed in the reference run (promptfoo is
+# a Node.js tool and needs a served model). To run it:
+#   vllm serve labs/week_19/output/merged-triage-v1 --served-model-name triage-v1 --port 8000
+#   npx promptfoo@0.128.0 eval -c labs/week_19/promptfoo/promptfooconfig.yaml -o promptfoo-results.json
+# promptfoo exits with code 100 when any test fails, so the same command works as a CI gate.
+description: Issue triage regression suite
+
+prompts:
+  - file://triage_prompt.json
+
+providers:
+  - id: openai:chat:triage-v1
+    label: triage-v1 (vLLM)
+    config:
+      apiBaseUrl: http://localhost:8000/v1
+      apiKey: local-no-key
+      temperature: 0
+      max_tokens: 4
+
+defaultTest:
+  assert:
+    - type: regex
+      value: "^\\s*(bug|feature|docs|question)\\s*$"
+      metric: valid_label
+    - type: latency
+      threshold: 2000
+
+tests:
+  - file://tests.yaml

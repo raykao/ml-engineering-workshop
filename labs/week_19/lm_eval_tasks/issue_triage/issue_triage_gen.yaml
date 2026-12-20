@@ -1,0 +1,28 @@
+task: issue_triage_gen
+dataset_path: json
+dataset_kwargs:
+  data_files:
+    test: labs/week_19/output/issue_triage_eval.jsonl
+test_split: test
+output_type: generate_until
+doc_to_text: "Title: {{title}}\n\n{{body}}"
+doc_to_target: "{{label}}"
+target_delimiter: ""
+generation_kwargs:
+  until: ["\n", "<|im_end|>"]
+  max_gen_toks: 4
+  do_sample: false
+filter_list:
+  - name: first_word
+    filter:
+      - function: lowercase
+      - function: regex
+        regex_pattern: "(bug|feature|docs|question)"
+        fallback: "invalid"
+      - function: take_first
+metric_list:
+  - metric: exact_match
+    aggregation: mean
+    higher_is_better: true
+metadata:
+  version: 1.0
