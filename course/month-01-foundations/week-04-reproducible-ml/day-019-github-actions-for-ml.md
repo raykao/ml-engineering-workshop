@@ -117,7 +117,7 @@ A missing or NaN (not a number) metric counts as a failure, so a broken evaluati
 | Standard hosted runner | Smoke-sized training in minutes on central processing units (CPUs): subsets, few epochs, small models | What the lab does. Proves the pipeline works and catches big regressions |
 | Larger hosted runners (more CPU or random-access memory (RAM), GPU) | Medium jobs, < ~1 h | Available on paid GitHub plans. Pick by `runs-on` label |
 | Self-hosted runners (e.g. GPU nodes on your Kubernetes cluster via Actions Runner Controller) | Long GPU jobs, data that must stay in your network | You own patching and isolation. Never run untrusted fork PRs on them |
-| **Trigger a job on an ML platform** (Databricks Jobs, Azure ML jobs, SageMaker) | Real training: hours, many GPUs, big data | CI submits and waits (or doesn't). The platform runs the job, logs to MLflow and registers a model. Day 38 does this with Databricks Asset Bundles |
+| **Trigger a job on an ML platform** (Databricks Jobs, Azure ML jobs, SageMaker) | Real training: hours, many GPUs, big data | CI submits and waits (or doesn't). The platform runs the job, logs to MLflow and registers a model. Day 38 does this with Declarative Automation Bundles (formerly Databricks Asset Bundles) |
 
 A common split: PR CI trains a **small** model on a fixed sample and gates on it, which is fast and catches code and data bugs. Merges to `main` (or a schedule) launch **full** training on the ML platform, whose result goes through Day 17's champion/challenger promotion.
 

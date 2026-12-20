@@ -71,5 +71,9 @@ goal needs about 6. Phase 1 alone is still a complete, useful skill set.
 | Part | Status |
 | --- | --- |
 | Syllabus, glossary, authoring guide | Complete |
-| Month 1 (Days 1–20) sessions + reference labs | Complete |
-| Months 2–6 (Days 21–120) | Outlined in the syllabus; daily content to be written with the [authoring guide](docs/authoring-guide.md) |
+| [Month 1](course/month-01-foundations/README.md) (Days 1–20) sessions + reference labs | Complete |
+| [Month 2](course/month-02-deep-learning/README.md) (Days 21–40) sessions + reference labs | Complete |
+| [Month 3](course/month-03-shipping-models/README.md) (Days 41–60) sessions + reference labs | Complete |
+| [Month 4](course/month-04-transformers-and-llms/README.md) (Days 61–80) sessions + reference labs | Complete |
+| [Month 5](course/month-05-fine-tuning-and-evals/README.md) (Days 81–100) sessions + reference labs | Complete |
+| [Month 6](course/month-06-efficient-inference-and-serving/README.md) (Days 101–120) sessions + reference labs | Complete |

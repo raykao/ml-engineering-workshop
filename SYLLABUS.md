@@ -85,7 +85,7 @@ what it needs, and there's always a CPU-sized fallback.
 | End of | You can… | Portfolio artifact |
 | --- | --- | --- |
 | Month 1 (Day 20) | Train, evaluate and compare classical models reproducibly, with CI gating on eval metrics | `ml-lab`: build-failure predictor with MLflow, DVC and GitHub Actions |
-| Month 2 (Day 40) | Build and train neural networks in PyTorch; run training on Databricks | Deep model trained on Databricks, deployed via Asset Bundles from Actions |
+| Month 2 (Day 40) | Build and train neural networks in PyTorch; run training on Databricks | Deep model trained on Databricks, deployed via bundles (Declarative Automation Bundles, formerly Databricks Asset Bundles) from Actions |
 | Month 3 (Day 60) | **Ship it**: export to ONNX, serve on Kubernetes, monitor drift, gate releases on evals | Phase 1 capstone, a production-shaped ML service |
 | Month 4 (Day 80) | Explain and implement a transformer; train a tiny GPT; build retrieval-augmented generation (RAG) | Your own tiny GPT on Hugging Face Hub, plus a RAG demo with evals |
 | Month 5 (Day 100) | Fine-tune open-weight LLMs with LoRA (Low-Rank Adaptation) and DPO (Direct Preference Optimization); build an LLM eval suite | Fine-tuned model with an eval suite gating releases in CI |
@@ -94,6 +94,8 @@ what it needs, and there's always a CPU-sized fallback.
 ---
 
 ## Month 1 — Foundations: data, math, classical ML, reproducibility
+
+**Month overview:** [Month 1 README](course/month-01-foundations/README.md): setup, weekly plan and capstone.
 
 **Theme:** learn the ML mental model on problems small enough to understand completely. By the end
 of the month you'll have trained dozens of models on a synthetic "will this CI build fail?" dataset
@@ -146,34 +148,38 @@ features of the change (lines changed, files touched, tests touched, runner OS, 
 
 ## Month 2 — Deep learning with PyTorch and training at scale
 
+**Month overview:** [Month 2 README](course/month-02-deep-learning/README.md): setup, weekly plan and capstone.
+
 **Theme:** open the black box. Build a neural network and an automatic differentiation engine from
 scratch, then move to PyTorch, the hardware that makes training fast, and Databricks for data and
 training at scale.
 
 | Week | Day | Session |
 | --- | --- | --- |
-| **5 — Neural networks from first principles** | 21 | From logistic regression to neural networks: neurons, layers, activations |
-| | 22 | Backpropagation and automatic differentiation: build a tiny autograd engine |
-| | 23 | PyTorch fundamentals: tensors, devices, autograd, `nn.Module` |
-| | 24 | The training loop: `Dataset`/`DataLoader`, loss, optimizers (SGD, Adam); a multilayer perceptron (MLP) vs XGBoost on CI runs |
-| | 25 | Debugging training (overfit one batch, loss curves, gradient checks) + week review |
-| **6 — Training in practice** | 26 | Optimization deep dive: learning-rate schedules, weight decay, batch size, initialization, normalization |
-| | 27 | Regularization for deep nets: dropout, early stopping, augmentation; checkpointing and resuming |
-| | 28 | Hardware for training: CPU vs GPU, CUDA, VRAM (video memory) math, mixed precision (FP16/BF16), cloud GPU options |
-| | 29 | Hyperparameter optimization with Optuna and MLflow nested runs |
-| | 30 | Structuring training code: configs, seeds, PyTorch Lightning + week project |
-| **7 — Architectures and representation learning** | 31 | Convolutional neural networks (CNNs) for images |
-| | 32 | Sequence models: RNNs (recurrent neural networks), LSTMs (long short-term memory networks), and why attention was needed |
-| | 33 | Embeddings and representation learning; vector similarity search |
-| | 34 | Transfer learning with pretrained models from Hugging Face Hub |
-| | 35 | Evaluating deep models: slices, robustness, error analysis + week review |
-| **8 — Data platforms and distributed training (Databricks)** | 36 | Databricks fundamentals: workspace, compute, notebooks, Git folders with GitHub |
-| | 37 | Lakehouse data: Delta Lake, Unity Catalog, Spark DataFrames for ML data prep |
-| | 38 | Managed MLflow on Databricks; Unity Catalog model registry; Databricks Asset Bundles + GitHub Actions |
-| | 39 | Distributed training concepts: data parallel (DDP), sharded (FSDP), model parallel; when you need them |
-| | 40 | **Month 2 capstone:** train a deep model on Databricks, tracked, registered and deployed from GitHub Actions |
+| **5 — Neural networks from first principles** | [21](course/month-02-deep-learning/week-05-neural-networks-from-first-principles/day-021-neurons-layers-activations.md) | From logistic regression to neural networks: neurons, layers, activations |
+| | [22](course/month-02-deep-learning/week-05-neural-networks-from-first-principles/day-022-backprop-and-autograd.md) | Backpropagation and automatic differentiation: build a tiny autograd engine |
+| | [23](course/month-02-deep-learning/week-05-neural-networks-from-first-principles/day-023-pytorch-fundamentals.md) | PyTorch fundamentals: tensors, devices, autograd, `nn.Module` |
+| | [24](course/month-02-deep-learning/week-05-neural-networks-from-first-principles/day-024-training-loop-mlp-vs-xgboost.md) | The training loop: `Dataset`/`DataLoader`, loss, optimizers (SGD, Adam); a multilayer perceptron (MLP) vs XGBoost on CI runs |
+| | [25](course/month-02-deep-learning/week-05-neural-networks-from-first-principles/day-025-debugging-training-and-week-review.md) | Debugging training (overfit one batch, loss curves, gradient checks) + week review |
+| **6 — Training in practice** | [26](course/month-02-deep-learning/week-06-training-in-practice/day-026-optimization-deep-dive.md) | Optimization deep dive: learning-rate schedules, weight decay, batch size, initialization, normalization |
+| | [27](course/month-02-deep-learning/week-06-training-in-practice/day-027-regularization-and-checkpointing.md) | Regularization for deep nets: dropout, early stopping, augmentation; checkpointing and resuming |
+| | [28](course/month-02-deep-learning/week-06-training-in-practice/day-028-hardware-and-vram.md) | Hardware for training: CPU vs GPU, CUDA, VRAM (video memory) math, mixed precision (FP16/BF16), cloud GPU options |
+| | [29](course/month-02-deep-learning/week-06-training-in-practice/day-029-optuna-mlflow.md) | Hyperparameter optimization with Optuna and MLflow nested runs |
+| | [30](course/month-02-deep-learning/week-06-training-in-practice/day-030-structuring-code-lightning-week-project.md) | Structuring training code: configs, seeds, PyTorch Lightning + week project |
+| **7 — Architectures and representation learning** | [31](course/month-02-deep-learning/week-07-architectures-and-representations/day-031-cnns-for-images.md) | Convolutional neural networks (CNNs) for images |
+| | [32](course/month-02-deep-learning/week-07-architectures-and-representations/day-032-sequence-models-and-why-attention.md) | Sequence models: RNNs (recurrent neural networks), LSTMs (long short-term memory networks), and why attention was needed |
+| | [33](course/month-02-deep-learning/week-07-architectures-and-representations/day-033-embeddings-and-vector-search.md) | Embeddings and representation learning; vector similarity search |
+| | [34](course/month-02-deep-learning/week-07-architectures-and-representations/day-034-transfer-learning-hugging-face.md) | Transfer learning with pretrained models from Hugging Face Hub |
+| | [35](course/month-02-deep-learning/week-07-architectures-and-representations/day-035-evaluating-deep-models-and-week-review.md) | Evaluating deep models: slices, robustness, error analysis + week review |
+| **8 — Data platforms and distributed training (Databricks)** | [36](course/month-02-deep-learning/week-08-databricks-and-distributed-training/day-036-databricks-fundamentals-workspace-compute-notebooks-git-folders.md) | Databricks fundamentals: workspace, compute, notebooks, Git folders with GitHub |
+| | [37](course/month-02-deep-learning/week-08-databricks-and-distributed-training/day-037-lakehouse-data-delta-lake-unity-catalog-spark-dataframes-for-ml-data-prep.md) | Lakehouse data: Delta Lake, Unity Catalog, Spark DataFrames for ML data prep |
+| | [38](course/month-02-deep-learning/week-08-databricks-and-distributed-training/day-038-managed-mlflow-unity-catalog-registry-asset-bundles-github-actions.md) | Managed MLflow on Databricks; Unity Catalog model registry; Databricks Asset Bundles (now called Declarative Automation Bundles) + GitHub Actions |
+| | [39](course/month-02-deep-learning/week-08-databricks-and-distributed-training/day-039-distributed-training-concepts-ddp-fsdp-model-parallel-when-you-need-them.md) | Distributed training concepts: data parallel (DDP), sharded (FSDP), model parallel; when you need them |
+| | [40](course/month-02-deep-learning/week-08-databricks-and-distributed-training/day-040-month-2-capstone-databricks-deep-model.md) | **Month 2 capstone:** train a deep model on Databricks, tracked, registered and deployed from GitHub Actions |
 
 ## Month 3 — Shipping models: packaging, serving, evals and MLOps
+
+**Month overview:** [Month 3 README](course/month-03-shipping-models/README.md): setup, weekly plan and capstone.
 
 **Theme:** turn a trained model into a product. Portable formats, inference servers, Kubernetes,
 observability, testing, drift monitoring and continuous training. This is where your background
@@ -181,110 +187,116 @@ pays off most.
 
 | Week | Day | Session |
 | --- | --- | --- |
-| **9 — Model artifacts and portable formats** | 41 | What is a model file? Weights, architecture, `state_dict`, pickle risks, safetensors |
-| | 42 | ONNX: the graph intermediate representation (IR), opsets, exporting from PyTorch and scikit-learn |
-| | 43 | ONNX Runtime: execution providers (CPU, CUDA, TensorRT, DirectML), output-parity testing |
-| | 44 | Graph optimization and INT8 quantization with ONNX Runtime; benchmarking size, latency, accuracy |
-| | 45 | Packaging and supply chain: containers, model cards, signing and GitHub artifact attestations + week review |
-| **10 — Serving and inference infrastructure** | 46 | Inference patterns: batch, online, streaming, edge; latency, throughput, SLOs (service-level objectives) |
-| | 47 | Building an inference API: FastAPI + ONNX Runtime, schemas, health checks, load testing |
-| | 48 | Model servers: MLflow serving, BentoML, NVIDIA Triton Inference Server, dynamic batching |
-| | 49 | Kubernetes for inference: KServe, autoscaling (HPA, KEDA, scale-to-zero), GPU scheduling, canary rollouts |
-| | 50 | Observability for models: metrics, logs, traces (OpenTelemetry), prediction logging + week project |
-| **11 — Evals, testing and monitoring** | 51 | Evaluation strategy: offline vs online, golden sets, slices, statistical significance |
-| | 52 | Testing ML systems: data validation, behavioral tests, the ML Test Score rubric |
-| | 53 | Drift and monitoring: data drift vs concept drift, PSI (population stability index) and KS (Kolmogorov–Smirnov) tests, Evidently |
-| | 54 | Continuous training pipelines: retraining triggers, champion/challenger, shadow and A/B deployments |
-| | 55 | Responsible ML: fairness, explainability (SHAP), governance + week review |
-| **12 — Phase 1 capstone** | 56 | Capstone design: choose a problem, **define evals first**, write the architecture doc |
-| | 57 | Build: data pipeline, training, tracking |
-| | 58 | Build: ONNX export, serving container, Kubernetes manifests |
-| | 59 | Build: CI/CD with eval gates, attestations, deployment, monitoring |
-| | 60 | **Demo day** and Phase 1 self-assessment |
+| **9 — Model artifacts and portable formats** | [41](course/month-03-shipping-models/week-09-model-artifacts-and-formats/day-041-model-files-and-safetensors.md) | What is a model file? Weights, architecture, `state_dict`, pickle risks, safetensors |
+| | [42](course/month-03-shipping-models/week-09-model-artifacts-and-formats/day-042-onnx-graph-opsets-export.md) | ONNX: the graph intermediate representation (IR), opsets, exporting from PyTorch and scikit-learn |
+| | [43](course/month-03-shipping-models/week-09-model-artifacts-and-formats/day-043-onnx-runtime-providers-parity.md) | ONNX Runtime: execution providers (CPU, CUDA, TensorRT, DirectML), output-parity testing |
+| | [44](course/month-03-shipping-models/week-09-model-artifacts-and-formats/day-044-graph-optimization-int8-quantization.md) | Graph optimization and INT8 quantization with ONNX Runtime; benchmarking size, latency, accuracy |
+| | [45](course/month-03-shipping-models/week-09-model-artifacts-and-formats/day-045-packaging-signing-attestations.md) | Packaging and supply chain: containers, model cards, signing and GitHub artifact attestations + week review |
+| **10 — Serving and inference infrastructure** | [46](course/month-03-shipping-models/week-10-serving-infrastructure/day-046-inference-patterns-latency-slos.md) | Inference patterns: batch, online, streaming, edge; latency, throughput, SLOs (service-level objectives) |
+| | [47](course/month-03-shipping-models/week-10-serving-infrastructure/day-047-fastapi-onnx-inference-api.md) | Building an inference API: FastAPI + ONNX Runtime, schemas, health checks, load testing |
+| | [48](course/month-03-shipping-models/week-10-serving-infrastructure/day-048-model-servers-mlflow-bentoml-triton.md) | Model servers: MLflow serving, BentoML, NVIDIA Triton Inference Server, dynamic batching |
+| | [49](course/month-03-shipping-models/week-10-serving-infrastructure/day-049-kubernetes-kserve-autoscaling.md) | Kubernetes for inference: KServe, autoscaling (HPA, KEDA, scale-to-zero), GPU scheduling, canary rollouts |
+| | [50](course/month-03-shipping-models/week-10-serving-infrastructure/day-050-observability-for-models.md) | Observability for models: metrics, logs, traces (OpenTelemetry), prediction logging + week project |
+| **11 — Evals, testing and monitoring** | [51](course/month-03-shipping-models/week-11-evals-testing-and-monitoring/day-051-evaluation-strategy.md) | Evaluation strategy: offline vs online, golden sets, slices, statistical significance |
+| | [52](course/month-03-shipping-models/week-11-evals-testing-and-monitoring/day-052-testing-ml-systems.md) | Testing ML systems: data validation, behavioral tests, the ML Test Score rubric |
+| | [53](course/month-03-shipping-models/week-11-evals-testing-and-monitoring/day-053-drift-and-monitoring.md) | Drift and monitoring: data drift vs concept drift, PSI (population stability index) and KS (Kolmogorov–Smirnov) tests, Evidently |
+| | [54](course/month-03-shipping-models/week-11-evals-testing-and-monitoring/day-054-continuous-training-pipelines.md) | Continuous training pipelines: retraining triggers, champion/challenger, shadow and A/B deployments |
+| | [55](course/month-03-shipping-models/week-11-evals-testing-and-monitoring/day-055-responsible-ml-governance.md) | Responsible ML: fairness, explainability (SHAP), governance + week review |
+| **12 — Phase 1 capstone** | [56](course/month-03-shipping-models/week-12-phase-1-capstone/day-056-capstone-design-evals-first.md) | Capstone design: choose a problem, **define evals first**, write the architecture doc |
+| | [57](course/month-03-shipping-models/week-12-phase-1-capstone/day-057-build-data-pipeline-training.md) | Build: data pipeline, training, tracking |
+| | [58](course/month-03-shipping-models/week-12-phase-1-capstone/day-058-build-onnx-serving-kubernetes.md) | Build: ONNX export, serving container, Kubernetes manifests |
+| | [59](course/month-03-shipping-models/week-12-phase-1-capstone/day-059-build-cicd-eval-gates.md) | Build: CI/CD with eval gates, attestations, deployment, monitoring |
+| | [60](course/month-03-shipping-models/week-12-phase-1-capstone/day-060-demo-day-self-assessment.md) | **Demo day** and Phase 1 self-assessment |
 
 ## Month 4 — Transformers and language models from the inside
+
+**Month overview:** [Month 4 README](course/month-04-transformers-and-llms/README.md): setup, weekly plan and capstone.
 
 **Theme:** demystify LLMs by building one. Tokenizers, attention, a GPT you train yourself, and the
 mechanics of LLM inference that drive every serving decision in Month 6.
 
 | Week | Day | Session |
 | --- | --- | --- |
-| **13 — Text as data** | 61 | Tokenization: BPE (byte-pair encoding), WordPiece, SentencePiece; build a BPE tokenizer |
-| | 62 | Language modeling as next-token prediction; a bigram model; cross-entropy and perplexity |
-| | 63 | Attention from scratch: queries, keys, values, scaled dot-product, causal masking |
-| | 64 | The transformer block: multi-head attention, MLP, residuals, LayerNorm, positional encodings (RoPE) |
-| | 65 | Paper day: *Attention Is All You Need* with NotebookLM + week review |
-| **14 — Build and train a small GPT** | 66 | Implement a GPT in PyTorch (nanoGPT-style) |
-| | 67 | Train it on a small corpus; read the loss curve; sample from it |
-| | 68 | Decoding strategies: greedy, temperature, top-k, top-p |
-| | 69 | Scaling laws and compute budgets (FLOPs ≈ 6·N·D), data quality and mixture |
-| | 70 | Week project: your own tiny GPT, tracked in MLflow, published to Hugging Face Hub |
-| **15 — The modern LLM ecosystem** | 71 | Hugging Face Transformers: `AutoModel`, pipelines, model cards, licenses |
-| | 72 | Architecture families: decoder-only, encoder-only, encoder-decoder, mixture of experts (MoE); open-weight model landscape |
-| | 73 | Inference mechanics: prefill vs decode, KV (key-value) cache, memory math, why decode is memory-bandwidth bound |
-| | 74 | The LLM training pipeline: pretraining → SFT (supervised fine-tuning) → RLHF (reinforcement learning from human feedback) / DPO |
-| | 75 | Paper day: InstructGPT and the Llama papers + week review |
-| **16 — Embeddings, retrieval, and when not to train** | 76 | Embedding models and vector databases; semantic search |
-| | 77 | Retrieval-augmented generation (RAG): chunking, retrieval, reranking |
-| | 78 | Prompting vs RAG vs fine-tuning vs pretraining: a decision framework |
-| | 79 | Evaluating retrieval and generation: recall@k, MRR (mean reciprocal rank), faithfulness |
-| | 80 | **Month 4 capstone:** tiny GPT + RAG demo with evals |
+| **13 — Text as data** | [61](course/month-04-transformers-and-llms/week-13-text-as-data/day-061-tokenization-and-bpe.md) | Tokenization: BPE (byte-pair encoding), WordPiece, SentencePiece; build a BPE tokenizer |
+| | [62](course/month-04-transformers-and-llms/week-13-text-as-data/day-062-bigram-language-model.md) | Language modeling as next-token prediction; a bigram model; cross-entropy and perplexity |
+| | [63](course/month-04-transformers-and-llms/week-13-text-as-data/day-063-attention-from-scratch.md) | Attention from scratch: queries, keys, values, scaled dot-product, causal masking |
+| | [64](course/month-04-transformers-and-llms/week-13-text-as-data/day-064-the-transformer-block.md) | The transformer block: multi-head attention, MLP, residuals, LayerNorm, positional encodings (RoPE) |
+| | [65](course/month-04-transformers-and-llms/week-13-text-as-data/day-065-paper-day-attention.md) | Paper day: *Attention Is All You Need* with NotebookLM + week review |
+| **14 — Build and train a small GPT** | [66](course/month-04-transformers-and-llms/week-14-build-a-small-gpt/day-066-implement-a-gpt.md) | Implement a GPT in PyTorch (nanoGPT-style) |
+| | [67](course/month-04-transformers-and-llms/week-14-build-a-small-gpt/day-067-train-and-sample.md) | Train it on a small corpus; read the loss curve; sample from it |
+| | [68](course/month-04-transformers-and-llms/week-14-build-a-small-gpt/day-068-decoding-strategies.md) | Decoding strategies: greedy, temperature, top-k, top-p |
+| | [69](course/month-04-transformers-and-llms/week-14-build-a-small-gpt/day-069-scaling-laws-and-compute.md) | Scaling laws and compute budgets (FLOPs ≈ 6·N·D), data quality and mixture |
+| | [70](course/month-04-transformers-and-llms/week-14-build-a-small-gpt/day-070-week-project-tiny-gpt.md) | Week project: your own tiny GPT, tracked in MLflow, published to Hugging Face Hub |
+| **15 — The modern LLM ecosystem** | [71](course/month-04-transformers-and-llms/week-15-modern-llm-ecosystem/day-071-hugging-face-transformers.md) | Hugging Face Transformers: `AutoModel`, pipelines, model cards, licenses |
+| | [72](course/month-04-transformers-and-llms/week-15-modern-llm-ecosystem/day-072-architecture-families.md) | Architecture families: decoder-only, encoder-only, encoder-decoder, mixture of experts (MoE); open-weight model landscape |
+| | [73](course/month-04-transformers-and-llms/week-15-modern-llm-ecosystem/day-073-inference-mechanics-kv-cache.md) | Inference mechanics: prefill vs decode, KV (key-value) cache, memory math, why decode is memory-bandwidth bound |
+| | [74](course/month-04-transformers-and-llms/week-15-modern-llm-ecosystem/day-074-the-llm-training-pipeline.md) | The LLM training pipeline: pretraining → SFT (supervised fine-tuning) → RLHF (reinforcement learning from human feedback) / DPO |
+| | [75](course/month-04-transformers-and-llms/week-15-modern-llm-ecosystem/day-075-paper-day-instructgpt-and-llama.md) | Paper day: InstructGPT and the Llama papers + week review |
+| **16 — Embeddings, retrieval, and when not to train** | [76](course/month-04-transformers-and-llms/week-16-embeddings-and-retrieval/day-076-embeddings-and-vector-search.md) | Embedding models and vector databases; semantic search |
+| | [77](course/month-04-transformers-and-llms/week-16-embeddings-and-retrieval/day-077-retrieval-augmented-generation.md) | Retrieval-augmented generation (RAG): chunking, retrieval, reranking |
+| | [78](course/month-04-transformers-and-llms/week-16-embeddings-and-retrieval/day-078-prompting-rag-or-fine-tuning.md) | Prompting vs RAG vs fine-tuning vs pretraining: a decision framework |
+| | [79](course/month-04-transformers-and-llms/week-16-embeddings-and-retrieval/day-079-evaluating-retrieval-and-generation.md) | Evaluating retrieval and generation: recall@k, MRR (mean reciprocal rank), faithfulness |
+| | [80](course/month-04-transformers-and-llms/week-16-embeddings-and-retrieval/day-080-month-4-capstone.md) | **Month 4 capstone:** tiny GPT + RAG demo with evals |
 
 ## Month 5 — Fine-tuning and evaluating LLMs
+
+**Month overview:** [Month 5 README](course/month-05-fine-tuning-and-evals/README.md): setup, weekly plan and capstone.
 
 **Theme:** adapt open-weight models to your own tasks, and prove it worked. Evals are the core
 discipline this month.
 
 | Week | Day | Session |
 | --- | --- | --- |
-| **17 — Data and parameter-efficient fine-tuning** | 81 | Dataset design: instruction formats, chat templates, deduplication, contamination |
-| | 82 | Synthetic data generation and filtering; data licensing |
-| | 83 | PEFT: LoRA math, QLoRA (quantized LoRA), adapters |
-| | 84 | Hands-on: LoRA fine-tune a small open model with TRL on a cloud GPU |
-| | 85 | Tracking fine-tunes in MLflow + week review |
-| **18 — Advanced tuning** | 86 | Preference optimization: RLHF overview, DPO hands-on |
-| | 87 | Merging adapters, model merging, knowledge distillation |
-| | 88 | Fine-tuning for structured output, tool calling and classification |
-| | 89 | Fine-tuning at scale: multi-GPU, DeepSpeed/FSDP, managed jobs, cost estimation |
-| | 90 | Week project: fine-tune a model for a GitHub task (issue triage or PR summarization) |
-| **19 — LLM evaluation in depth** | 91 | The eval landscape: benchmarks, contamination, why leaderboards mislead |
-| | 92 | Running standard benchmarks with `lm-evaluation-harness` |
-| | 93 | Task-specific evals: golden datasets, rubrics, LLM-as-a-judge and its biases, human review |
-| | 94 | Eval tooling: MLflow GenAI evaluation, Inspect, promptfoo; evals in GitHub Actions |
-| | 95 | Safety evals and red-teaming: jailbreaks, toxicity, PII (personally identifiable information) + week review |
-| **20 — Eval-driven development** | 96 | Build an offline eval harness for your fine-tuned model |
-| | 97 | Regression-testing LLMs in CI: eval gates, nondeterminism, flakiness, cost control |
-| | 98 | Online evaluation: tracing, user feedback, A/B tests |
-| | 99 | Error-analysis loops: slice, label, fix data, retrain |
-| | 100 | **Month 5 capstone:** fine-tuned model with a full eval suite gating releases in CI |
+| **17 — Data and parameter-efficient fine-tuning** | [81](course/month-05-fine-tuning-and-evals/week-17-data-and-peft/day-081-dataset-design.md) | Dataset design: instruction formats, chat templates, deduplication, contamination |
+| | [82](course/month-05-fine-tuning-and-evals/week-17-data-and-peft/day-082-synthetic-data-and-licensing.md) | Synthetic data generation and filtering; data licensing |
+| | [83](course/month-05-fine-tuning-and-evals/week-17-data-and-peft/day-083-peft-lora-qlora.md) | PEFT: LoRA math, QLoRA (quantized LoRA), adapters |
+| | [84](course/month-05-fine-tuning-and-evals/week-17-data-and-peft/day-084-lora-finetune-with-trl.md) | Hands-on: LoRA fine-tune a small open model with TRL on a cloud GPU |
+| | [85](course/month-05-fine-tuning-and-evals/week-17-data-and-peft/day-085-tracking-fine-tunes-in-mlflow.md) | Tracking fine-tunes in MLflow + week review |
+| **18 — Advanced tuning** | [86](course/month-05-fine-tuning-and-evals/week-18-advanced-tuning/day-086-preference-optimization-rlhf-dpo.md) | Preference optimization: RLHF overview, DPO hands-on |
+| | [87](course/month-05-fine-tuning-and-evals/week-18-advanced-tuning/day-087-merging-and-distillation.md) | Merging adapters, model merging, knowledge distillation |
+| | [88](course/month-05-fine-tuning-and-evals/week-18-advanced-tuning/day-088-structured-output-tool-calling-classification.md) | Fine-tuning for structured output, tool calling and classification |
+| | [89](course/month-05-fine-tuning-and-evals/week-18-advanced-tuning/day-089-fine-tuning-at-scale.md) | Fine-tuning at scale: multi-GPU, DeepSpeed/FSDP, managed jobs, cost estimation |
+| | [90](course/month-05-fine-tuning-and-evals/week-18-advanced-tuning/day-090-week-project-github-fine-tune.md) | Week project: fine-tune a model for a GitHub task (issue triage or PR summarization) |
+| **19 — LLM evaluation in depth** | [91](course/month-05-fine-tuning-and-evals/week-19-llm-evaluation/day-091-eval-landscape.md) | The eval landscape: benchmarks, contamination, why leaderboards mislead |
+| | [92](course/month-05-fine-tuning-and-evals/week-19-llm-evaluation/day-092-running-lm-evaluation-harness.md) | Running standard benchmarks with `lm-evaluation-harness` |
+| | [93](course/month-05-fine-tuning-and-evals/week-19-llm-evaluation/day-093-task-specific-evals-and-judges.md) | Task-specific evals: golden datasets, rubrics, LLM-as-a-judge and its biases, human review |
+| | [94](course/month-05-fine-tuning-and-evals/week-19-llm-evaluation/day-094-eval-tooling-and-ci.md) | Eval tooling: MLflow GenAI evaluation, Inspect, promptfoo; evals in GitHub Actions |
+| | [95](course/month-05-fine-tuning-and-evals/week-19-llm-evaluation/day-095-safety-evals-and-red-teaming.md) | Safety evals and red-teaming: jailbreaks, toxicity, PII (personally identifiable information) + week review |
+| **20 — Eval-driven development** | [96](course/month-05-fine-tuning-and-evals/week-20-eval-driven-development/day-096-offline-eval-harness.md) | Build an offline eval harness for your fine-tuned model |
+| | [97](course/month-05-fine-tuning-and-evals/week-20-eval-driven-development/day-097-regression-testing-in-ci.md) | Regression-testing LLMs in CI: eval gates, nondeterminism, flakiness, cost control |
+| | [98](course/month-05-fine-tuning-and-evals/week-20-eval-driven-development/day-098-online-evaluation.md) | Online evaluation: tracing, user feedback, A/B tests |
+| | [99](course/month-05-fine-tuning-and-evals/week-20-eval-driven-development/day-099-error-analysis-loops.md) | Error-analysis loops: slice, label, fix data, retrain |
+| | [100](course/month-05-fine-tuning-and-evals/week-20-eval-driven-development/day-100-month-5-capstone.md) | **Month 5 capstone:** fine-tuned model with a full eval suite gating releases in CI |
 
 ## Month 6 — Efficient inference and production LLM serving
+
+**Month overview:** [Month 6 README](course/month-06-efficient-inference-and-serving/README.md): setup, weekly plan and capstone.
 
 **Theme:** make models small, fast and cheap, then run them like any other production service on
 infrastructure you already know.
 
 | Week | Day | Session |
 | --- | --- | --- |
-| **21 — Quantization and model formats** | 101 | Numeric formats: FP32, FP16, BF16, FP8, INT8, INT4; quantization math (scale, zero-point) |
-| | 102 | Post-training quantization: GPTQ, AWQ, bitsandbytes; measuring quality loss with evals |
-| | 103 | GGUF internals: metadata, tensor layout, k-quants (`Q4_K_M` and friends), importance matrices |
-| | 104 | llama.cpp: build it, convert Hugging Face → GGUF, quantize, `llama-bench`, perplexity |
-| | 105 | Week project: quantization eval matrix for your fine-tuned model |
-| **22 — LLM serving engines** | 106 | `llama-server` and Ollama: OpenAI-compatible APIs, Modelfiles, CPU, Apple Silicon and edge |
-| | 107 | vLLM: PagedAttention, continuous batching, multi-LoRA serving |
-| | 108 | The wider field: TensorRT-LLM, SGLang, ONNX Runtime GenAI; speculative decoding |
-| | 109 | Benchmarking LLM serving: TTFT (time to first token), TPOT (time per output token), throughput, goodput |
-| | 110 | Week project: serve your model three ways and benchmark them |
-| **23 — Production infrastructure** | 111 | GPUs on Kubernetes: NVIDIA GPU Operator, device plugin, MIG (Multi-Instance GPU), time-slicing, AKS node pools |
-| | 112 | Model storage and distribution: object storage, OCI (Open Container Initiative) artifacts for models, caching, cold starts |
-| | 113 | LLM serving on Kubernetes: KServe + vLLM, Gateway API Inference Extension, autoscaling on queue depth |
-| | 114 | Model supply-chain security: model signing, pickle scanning, attestations, AI gateways |
-| | 115 | Cost and capacity planning: tokens per second per dollar, GPU selection, batching economics + week review |
-| **24 — Final capstone** | 116 | Capstone design: an end-to-end model product of your choice; evals first |
-| | 117 | Train or fine-tune, then evaluate |
-| | 118 | Quantize and export (GGUF and/or ONNX), package, sign |
-| | 119 | Deploy with CI/CD, monitoring, eval gates and rollback |
-| | 120 | **Demo day**, write-up, and your next-12-months learning plan |
+| **21 — Quantization and model formats** | [101](course/month-06-efficient-inference-and-serving/week-21-quantization-and-formats/day-101-numeric-formats-and-quantization-math.md) | Numeric formats: FP32, FP16, BF16, FP8, INT8, INT4; quantization math (scale, zero-point) |
+| | [102](course/month-06-efficient-inference-and-serving/week-21-quantization-and-formats/day-102-post-training-quantization.md) | Post-training quantization: GPTQ, AWQ, bitsandbytes; measuring quality loss with evals |
+| | [103](course/month-06-efficient-inference-and-serving/week-21-quantization-and-formats/day-103-gguf-internals.md) | GGUF internals: metadata, tensor layout, k-quants (`Q4_K_M` and friends), importance matrices |
+| | [104](course/month-06-efficient-inference-and-serving/week-21-quantization-and-formats/day-104-llama-cpp.md) | llama.cpp: build it, convert Hugging Face → GGUF, quantize, `llama-bench`, perplexity |
+| | [105](course/month-06-efficient-inference-and-serving/week-21-quantization-and-formats/day-105-quantization-eval-matrix.md) | Week project: quantization eval matrix for your fine-tuned model |
+| **22 — LLM serving engines** | [106](course/month-06-efficient-inference-and-serving/week-22-llm-serving-engines/day-106-llama-server-and-ollama.md) | `llama-server` and Ollama: OpenAI-compatible APIs, Modelfiles, CPU, Apple Silicon and edge |
+| | [107](course/month-06-efficient-inference-and-serving/week-22-llm-serving-engines/day-107-vllm.md) | vLLM: PagedAttention, continuous batching, multi-LoRA serving |
+| | [108](course/month-06-efficient-inference-and-serving/week-22-llm-serving-engines/day-108-the-wider-field-and-speculative-decoding.md) | The wider field: TensorRT-LLM, SGLang, ONNX Runtime GenAI; speculative decoding |
+| | [109](course/month-06-efficient-inference-and-serving/week-22-llm-serving-engines/day-109-benchmarking-llm-serving.md) | Benchmarking LLM serving: TTFT (time to first token), TPOT (time per output token), throughput, goodput |
+| | [110](course/month-06-efficient-inference-and-serving/week-22-llm-serving-engines/day-110-serve-three-ways-and-benchmark.md) | Week project: serve your model three ways and benchmark them |
+| **23 — Production infrastructure** | [111](course/month-06-efficient-inference-and-serving/week-23-production-infrastructure/day-111-gpus-on-kubernetes.md) | GPUs on Kubernetes: NVIDIA GPU Operator, device plugin, MIG (Multi-Instance GPU), time-slicing, AKS node pools |
+| | [112](course/month-06-efficient-inference-and-serving/week-23-production-infrastructure/day-112-model-storage-and-distribution.md) | Model storage and distribution: object storage, OCI (Open Container Initiative) artifacts for models, caching, cold starts |
+| | [113](course/month-06-efficient-inference-and-serving/week-23-production-infrastructure/day-113-llm-serving-on-kubernetes.md) | LLM serving on Kubernetes: KServe + vLLM, Gateway API Inference Extension, autoscaling on queue depth |
+| | [114](course/month-06-efficient-inference-and-serving/week-23-production-infrastructure/day-114-model-supply-chain-security.md) | Model supply-chain security: model signing, pickle scanning, attestations, AI gateways |
+| | [115](course/month-06-efficient-inference-and-serving/week-23-production-infrastructure/day-115-cost-and-capacity-planning.md) | Cost and capacity planning: tokens per second per dollar, GPU selection, batching economics + week review |
+| **24 — Final capstone** | [116](course/month-06-efficient-inference-and-serving/week-24-final-capstone/day-116-capstone-design-evals-first.md) | Capstone design: an end-to-end model product of your choice; evals first |
+| | [117](course/month-06-efficient-inference-and-serving/week-24-final-capstone/day-117-train-then-evaluate.md) | Train or fine-tune, then evaluate |
+| | [118](course/month-06-efficient-inference-and-serving/week-24-final-capstone/day-118-quantize-package-sign.md) | Quantize and export (GGUF and/or ONNX), package, sign |
+| | [119](course/month-06-efficient-inference-and-serving/week-24-final-capstone/day-119-deploy-gates-and-rollback.md) | Deploy with CI/CD, monitoring, eval gates and rollback |
+| | [120](course/month-06-efficient-inference-and-serving/week-24-final-capstone/day-120-demo-day-and-learning-plan.md) | **Demo day**, write-up, and your next-12-months learning plan |
 
 ---
 
@@ -293,5 +305,13 @@ infrastructure you already know.
 | Part | Status |
 | --- | --- |
 | Syllabus (this file), [glossary](GLOSSARY.md), [authoring guide](docs/authoring-guide.md) | Done |
-| Month 1 sessions (Days 1–20) with reference labs | Done (see [Month 1 overview](course/month-01-foundations/README.md)) |
-| Months 2–6 sessions (Days 21–120) | Outlined above; to be written using the [authoring guide](docs/authoring-guide.md) |
+| [Month 1](course/month-01-foundations/README.md) sessions (Days 1–20) with reference labs (`labs/week_01`–`week_04`) | Done |
+| [Month 2](course/month-02-deep-learning/README.md) sessions (Days 21–40) with reference labs (`labs/week_05`–`week_08`) | Done |
+| [Month 3](course/month-03-shipping-models/README.md) sessions (Days 41–60) with reference labs (`labs/week_09`–`week_12`) | Done |
+| [Month 4](course/month-04-transformers-and-llms/README.md) sessions (Days 61–80) with reference labs (`labs/week_13`–`week_16`) | Done |
+| [Month 5](course/month-05-fine-tuning-and-evals/README.md) sessions (Days 81–100) with reference labs (`labs/week_17`–`week_20`) | Done |
+| [Month 6](course/month-06-efficient-inference-and-serving/README.md) sessions (Days 101–120) with reference labs (`labs/week_21`–`week_24`) | Done |
+
+Steps that need a GPU, a cloud account or a live GitHub repository were not run on the reference
+host. Each session marks them with a **"Not executed in the reference run"** callout and gives the
+expected behaviour instead.
